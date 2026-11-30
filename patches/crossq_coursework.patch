@@ -1,5 +1,5 @@
 diff --git a/train.py b/train.py
-index 789a9ab..7d190a7 100644
+index 789a9ab..0144c39 100644
 --- a/train.py
 +++ b/train.py
 @@ -22,6 +22,7 @@ from sbx.sac.actor_critic_evaluation_callback import CriticBiasCallback, EvalCal
@@ -10,7 +10,17 @@ index 789a9ab..7d190a7 100644
  from shimmy.registration import DM_CONTROL_SUITE_ENVS
  
  
-@@ -217,7 +218,8 @@ with wandb.init(
+@@ -199,7 +200,8 @@ with wandb.init(
+         tau=args.tau,
+         gamma=0.99 if not args.env == 'Swimmer-v4' else 0.9999,
+         verbose=0,
+-        buffer_size=1_000_000,
++        # coursework (Amendment 5): replay buffer size from BUFFER_SIZE (default 1M, as in the original)
++        buffer_size=int(os.environ.get("BUFFER_SIZE", "1000000")),
+         seed=seed,
+         stats_window_size=1,  # don't smooth the episode return stats over time
+         tensorboard_log=f"logs/{group + 'seed=' + str(seed) + '_time=' + str(experiment_time)}/",
+@@ -217,7 +219,8 @@ with wandb.init(
          jax_random_key_for_seeds=args.seed,
          best_model_save_path=None,
          log_path=eval_log_dir, eval_freq=eval_freq,
@@ -20,7 +30,7 @@ index 789a9ab..7d190a7 100644
      )
  
      # Callback that evaluates q bias according to the REDQ paper.
-@@ -234,3 +236,8 @@ with wandb.init(
+@@ -234,3 +237,8 @@ with wandb.init(
          [eval_callback, WandbCallback(verbose=0,)]
      )
      model.learn(total_timesteps=total_timesteps, progress_bar=True, callback=callback_list)

@@ -126,3 +126,17 @@ python scripts/make_critic_figure.py              # -> figures/critic_update.* (
 
 Note: `train.py` names its output folders `SAC_...` for both algorithms, because the authors
 launch CrossQ as `-algo sac` with CrossQ settings. The run id and `config.cfg` say which is which.
+
+## Batch 10: buffer-dilution test (Amendment 5)
+
+CrossQ Fixed and Sudden with a 50k replay buffer, seeds 11-15. Needs the fourth patch edit
+(`BUFFER_SIZE`), which `environment/setup_kaggle.sh` applies. Two sessions on GPU T4 x2:
+
+    # session 1 (6 runs, about 7.5 h)
+    PER_GPU=1 scripts/run_batch.sh configs/buffer/handreach_crossq_fixed_buf50k.cfg:11 configs/buffer/handreach_crossq_sudden_buf50k.cfg:11 configs/buffer/handreach_crossq_fixed_buf50k.cfg:12 configs/buffer/handreach_crossq_sudden_buf50k.cfg:12 configs/buffer/handreach_crossq_fixed_buf50k.cfg:13 configs/buffer/handreach_crossq_sudden_buf50k.cfg:13
+    # session 2 (4 runs, about 5 h)
+    PER_GPU=1 scripts/run_batch.sh configs/buffer/handreach_crossq_fixed_buf50k.cfg:14 configs/buffer/handreach_crossq_sudden_buf50k.cfg:14 configs/buffer/handreach_crossq_fixed_buf50k.cfg:15 configs/buffer/handreach_crossq_sudden_buf50k.cfg:15
+
+Analysis (needs the main CrossQ Fixed and Sudden runs, seeds 11-15, in the same results/raw):
+
+    python scripts/analyze_buffer.py results

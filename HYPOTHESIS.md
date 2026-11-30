@@ -246,3 +246,44 @@ commanded drive, actual activation, muscles at capacity, final distance and time
 (`scripts/analyze_activation.py`, `tables/activation_crossq.md`). This analysis was not specified
 before the runs and is reported as exploratory. It uses no new training runs.
 
+
+**Amendment 5 (30 Nov 2026, exploratory, written before any run it describes).**
+
+*Why.* The main experiment found no detectable penalty for changing strength over constant weakness.
+One proposed explanation is buffer dilution. CrossQ keeps every transition of the run in a 1M replay
+buffer and samples it uniformly, so after the sudden drop at 250k most of each batch still comes from
+full-strength experience, and any change in the dynamics enters the critic's targets only slowly. A
+small buffer removes that protection. If dilution is what hides a penalty, Sudden should fall further
+behind Fixed when the buffer is small.
+
+*Runs (Batch 10).* CrossQ Fixed and CrossQ Sudden, seeds 11-15, with the main experiment's settings
+except a replay buffer of 50,000 transitions (configs `configs/buffer/`). The buffer size is read from
+`BUFFER_SIZE` by a fourth edit to `train.py` in `patches/crossq_coursework.patch` (default 1M, so
+every earlier run is unchanged). With 50k, the buffer holds only post-drop data from step 300k on.
+These are new runs, not pooled with the main experiment. They are compared with the main 1M runs of
+the same seeds (main CrossQ Fixed and Sudden, seeds 11-15).
+
+*Quantities (fixed now, all reported with 95% bootstrap CIs and t-intervals over the 5 seed pairs,
+and the MDE).* Window W = the 20 evaluations at 255k-350k (the Sudden window of the main analysis).
+- B1, primary. Difference in differences, per seed:
+  (Fixed_50k − Sudden_50k) − (Fixed_1M − Sudden_1M), mean return over W.
+- B2. Penalty with the small buffer, Fixed_50k − Sudden_50k over W.
+- B3. Immediate drop, the same two differences at the first evaluation after 250k (255k).
+- B4. Final window (400k-500k), Fixed_50k − Sudden_50k and Fixed_50k − Fixed_1M.
+- B5. Cost of the small buffer without change, Fixed_50k − Fixed_1M over W (descriptive).
+
+*Prediction (stated before the runs).* If buffer dilution protects CrossQ, B1 > 0, i.e. the penalty
+for the sudden change is larger with the small buffer. If dilution plays no role, B1 is close to 0.
+
+*Decision rule.* B1 counts as support for dilution if the lower end of its 95% bootstrap CI is above
+0. If the CI includes 0, the result is reported as no evidence for dilution at this sensitivity,
+with its MDE, not as evidence against it. Expected sensitivity: B1 is a difference of two
+penalties, so if the 50k runs are as noisy as the main runs its MDE will be roughly 1.4 times the
+76-point MDE of the main Sudden comparison, about 100 points. A smaller extra penalty can be missed.
+
+*Validity check.* If CrossQ Fixed with the 50k buffer solves fewer than 20% of evaluation episodes
+over the final window (mean over seeds), the small buffer has broken learning itself, and the test is
+reported as non-informative.
+
+*Compute.* 10 CrossQ runs at about 130-160 min each, two at a time on 2x T4, in two Kaggle sessions
+(6 runs, then 4 runs), about 25 GPU-hours. A margin of one session is kept for reruns.
