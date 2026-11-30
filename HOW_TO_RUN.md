@@ -108,7 +108,8 @@ python scripts/analyze_sudden_windows.py results  # -> tables/sudden_windows.md 
 python scripts/analyze_variation.py results       # -> tables/run_to_run_variation.md (identical runs, different results)
 python scripts/analyze_sweep.py results           # -> figures/fatigue_sweep.*, tables/sweep_crossq.md (Amendment 4)
 python scripts/check_activation_saturation.py     # -> results/activation_saturation.csv (MyoSuite environment)
-python scripts/make_method_figure.py              # -> figures/method_figure.* (needs Graphviz dot and rsvg-convert)
+python scripts/make_method_figure.py              # -> figures/method_figure.* (needs pdflatex with TikZ/pgfplots, pdftoppm, pdftocairo)
+python scripts/make_critic_figure.py              # -> figures/critic_update.* (needs pdflatex, pdftoppm, pdftocairo)
 ```
 
 ## What each run folder contains

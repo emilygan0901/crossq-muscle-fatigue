@@ -6,6 +6,11 @@ reinforcement-learning coursework paper by Emily Gan.
 **Question.** Does a change in muscle force capacity during training, gradual or sudden, harm
 CrossQ, a batch-normalised off-policy actor-critic, more than a constant loss of the same size?
 
+**Hypothesis (pre-registered, H1).** For CrossQ, mean evaluation return over the final 100k training
+steps is lower under Drift than under Fixed. Supported if the 95% bootstrap CI of the seed-paired
+difference (Fixed minus Drift) lies above zero, contradicted if it lies below zero, inconclusive
+otherwise (`HYPOTHESIS.md`).
+
 **Setting.** MyoSuite Hand Reach (39 muscles, 5 fingertip targets), 500k training steps. Every
 muscle's fatigued fraction is set by a schedule over training: No fatigue (0), Fixed (0.5 from the
 start), Drift (0 to 0.5 over 400k steps) or Sudden (0 to 0.5 at 250k). SAC is the baseline.
@@ -109,8 +114,9 @@ and a row to `results/run_log.md`.
 | Bridge (Walker2d in the MyoSuite setup) | `configs/bridge/walker2d_{crossq,sac}.cfg` | 1 | 2 | 2.7 |
 | Amendment 4 sweep | `configs/sweep/handreach_crossq_{nofatigue,fixed}_sweep.cfg` | 11-13 | 6 | 13.7 |
 
-Total: 68 runs, 135.1 GPU-hours (per-group times in `tables/settings_compute.md`). A CrossQ Hand
-Reach run takes about 135-170 min on one T4, a SAC run about 80-95 min.
+Total: 68 runs, 135.1 GPU-hours (per-group times in `tables/settings_compute.md`). A main-experiment
+CrossQ Hand Reach run takes 127-160 min on one T4 (the single-seed pilots up to 171 min), a SAC run
+74-94 min, a Walker2d reproduction run 48-165 min.
 
 ## Reproducing the figures and tables
 
@@ -126,8 +132,9 @@ python scripts/analyze_bridge.py results          # bridge runs vs reproduction
 python scripts/analyze_sudden_windows.py results  # paired CIs around the sudden drop
 python scripts/analyze_variation.py results       # run-to-run variation of identical runs
 python scripts/analyze_sweep.py results           # Amendment 4 sweep tables
-CODE_DIR=/path/to/CrossQ-dev python scripts/analyze_activation.py results   # Fig. 7, muscle use of the saved policies (CPU, ~6 min)
-python scripts/make_method_figure.py              # Fig. 1 (Graphviz + matplotlib; needs dot and rsvg-convert)
+CODE_DIR=/path/to/CrossQ-dev python scripts/analyze_activation.py results   # Fig. 8 b-d, muscle use of the saved policies (CPU, ~6 min)
+python scripts/make_method_figure.py              # Fig. 1 (TikZ/pgfplots; needs pdflatex, pdftoppm, pdftocairo)
+python scripts/make_critic_figure.py              # Fig. 2 (LaTeX; needs pdflatex, pdftoppm, pdftocairo)
 PYTHONPATH=src python tests/test_fatigue_drift.py # unit tests of the fatigue schedule (MyoSuite env)
 python scripts/check_builtin_fatigue.py results/builtin_fatigue.csv   # MyoSuite env
 python scripts/check_activation_saturation.py     # MyoSuite env
@@ -135,18 +142,20 @@ python scripts/check_activation_saturation.py     # MyoSuite env
 
 | Paper item | File | Script |
 |---|---|---|
-| Fig. 1, method (a, b loop and environment, c buffer lag) | `figures/method_figure.*` | `make_method_figure.py` (panel c is computed from the schedules, not from runs) |
-| Fig. 2, Walker2d reproduction | `figures/repro_walker2d.*`, `tables/repro_walker2d.md` | `analyze_repro.py` |
-| Fig. 3, learning curves | `figures/main_curves_column.*` | `analyze_main.py` |
-| Fig. 4, paired differences | `figures/main_differences.*` | `analyze_main.py` |
-| Fig. 5, penalty over training | `figures/penalty_time.*` | `analyze_main.py` |
-| Fig. 6, around the sudden drop | `figures/sudden_zoom.*`, `tables/sudden_crossq.md`, `tables/sudden_windows.md` | `analyze_main.py`, `analyze_sudden_windows.py` |
-| Fig. 7, final policies across fatigue levels | `figures/policy_sweep.*`, `tables/sweep_crossq.md`, `tables/activation_crossq.md` | `analyze_sweep.py`, `analyze_activation.py` (CPU replay of the saved policies) |
+| Fig. 1, method (a loop and environment, b buffer lag) | `figures/method_figure.*` | `make_method_figure.py` (panel b is computed from the schedules, not from runs) |
+| Fig. 2, SAC and CrossQ critic updates | `figures/critic_update.*` | `make_critic_figure.py` (equations, no data) |
+| Fig. 3, Walker2d reproduction | `figures/repro_walker2d.*`, `tables/repro_walker2d.md` | `analyze_repro.py` |
+| Fig. 4, learning curves | `figures/main_curves_column.*` | `analyze_main.py` |
+| Fig. 5, pre-registered comparisons (paired estimation plot) | `figures/main_differences.*` | `analyze_main.py` |
+| Fig. 6, penalty over training | `figures/penalty_time.*` | `analyze_main.py` |
+| Fig. 7, around the sudden drop | `figures/sudden_zoom.*`, `tables/sudden_crossq.md`, `tables/sudden_windows.md` | `analyze_main.py`, `analyze_sudden_windows.py` |
+| Fig. 8, final policies across fatigue levels | `figures/policy_sweep.*`, `tables/sweep_crossq.md`, `tables/activation_crossq.md` | `analyze_sweep.py`, `analyze_activation.py` (CPU replay of the saved policies) |
 | Table I, related work | (from the literature) | |
-| Table II, inherited vs own work | this README, `patches/` | |
-| Table III, hyperparameters and compute | `tables/settings_compute.md` | `analyze_main.py` |
-| Table IV, final performance | `tables/main_results.md`, `.csv` | `analyze_main.py` |
-| Table V, pre-registered comparisons | `tables/hypotheses.md`, `tables/h1_crossq.md` | `analyze_main.py`, `analyze_h1.py` |
+| Table II, three distribution shifts | (conceptual, no data) | |
+| Table III, inherited vs own work | this README, `patches/` | |
+| Table IV, hyperparameters and compute | `tables/settings_compute.md` | `analyze_main.py` |
+| Table V, final performance | `tables/main_results.md`, `.csv` | `analyze_main.py` |
+| Table VI, pre-registered comparisons | `tables/hypotheses.md`, `tables/h1_crossq.md` | `analyze_main.py`, `analyze_h1.py` |
 
 Other figures in `figures/` (`schedules`, `setup_figure`, `setup_schematic`, `main_curves`,
 `ramp_crossq`, `fatigue_sweep`) are earlier or alternative versions not used in the final paper.
@@ -187,10 +196,22 @@ Every run executed is accounted for: the 68 runs in `results/raw/`, the three el
 GPU and were rerun unchanged (recorded in `HYPOTHESIS.md` and `notes/run_notes.md`).
 `notes/run_notes.md` also lists what did not work and which Kaggle notebook ran each batch.
 
-## Use of AI
+## Known limitations
 
-This project used Claude (Anthropic), through claude.ai, as an assistant
-([[model and version]]). The author chose the topic and research question, made the design
+- The design could detect only large effects: the minimum detectable effect of H1 (119 points) equals the whole cost of fatigue. Post hoc t-intervals exclude drift penalties above 54 and sudden penalties above 89 points, not smaller ones.
+- SAC and both CrossQ variants without batch normalisation did not learn Hand Reach within 500k steps, so the role of batch normalisation was not isolated. Neither algorithm was tuned.
+- One task (Hand Reach), whose distance-based reward needs little force, one training fatigue level (0.5), uniform replay with a 1M buffer that never fills, and 500k steps per run.
+- GPU computation is not deterministic: same-seed runs diverge after 10k steps, so pairing by seed reduced variance only slightly.
+- The Amendment 4 final-policy tests and the CPU replay are exploratory and use three seeds per condition.
+- What did not work (elbow task, built-in fatigue, LayerNorm pilot design flaw, failed Batch 4 start) is listed in `notes/run_notes.md`.
+
+## Generative AI acknowledgement and collaboration
+
+This project used Claude ([[model and version]]), published by Anthropic, accessed through the
+Claude app at https://claude.ai. It ran as an agent with a code-execution workspace and used these
+tools: web search and page fetching (literature), a GitHub connection (to read and commit to this
+repository), and the Claude Docs connector (planning documents such as the experiment log). No
+other plugins or MCP servers were used. The author chose the topic and research question, made the design
 decisions (including the pre-registration and every amendment), ran every experiment on Kaggle,
 and checked and approved all changes. The assistant helped to:
 
@@ -207,6 +228,17 @@ author of this work. The assistant also ran short CPU checks of the code, which 
 (see `notes/run_notes.md`). Every reported number is computed by the scripts above from the raw
 Kaggle runs.
 
-## Licences
+The submitted work is my own, and every reported result comes from my own logged runs.
 
-See `THIRD_PARTY_LICENCES.md`. CrossQ is MIT-licensed and MyoSuite Apache 2.0.
+**Collaboration.** No collaboration with other students. [[edit if anyone helped]]
+
+## Citation and licences
+
+- CrossQ: A. Bhatt et al., "CrossQ: Batch normalization in deep reinforcement learning for greater
+  sample efficiency and simplicity," ICLR 2024. Code: https://github.com/adityab/CrossQ (MIT), commit
+  `a318a266679bec3f9d93c44e029860a6da077c89`.
+- MyoSuite: V. Caggiano et al., "MyoSuite: A contact-rich simulation suite for musculoskeletal motor
+  control," L4DC 2022. https://github.com/MyoHub/myosuite (Apache 2.0), version 2.8.4.
+- MuJoCo (Apache 2.0), 2.3.7 and 3.1.2.
+
+Full licence notes for every reused package: `THIRD_PARTY_LICENCES.md`.

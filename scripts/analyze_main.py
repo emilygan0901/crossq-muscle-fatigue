@@ -347,38 +347,77 @@ curves_figure(1, 2, (7.0, 2.4), "main_curves")            # two-column width
 curves_figure(2, 1, (3.4, 4.2), "main_curves_column")     # one-column width, for the paper
 
 
-# ---------------------------------------------------------------- Figure: paired differences
-items = [(k, v) for k, v in diffs.items()]
-fig, ax = plt.subplots(figsize=(3.5, 0.45 * len(items) + 0.8))
-ylabels = []
-for i, ((algo, lab), (ss, d, ci, md_)) in enumerate(items):
-    y = len(items) - 1 - i
-    ylabels.append((y, f"{dict(ALGOS)[algo]}, {lab.split(' (')[0].lower()}\n(n = {len(d)})"))
-    if not np.isnan(md_):
-        ax.plot([-md_, md_], [y, y], color=GRID, linewidth=7, solid_capstyle="butt", zorder=0)
-    fade = 0.4 if algo == "sac" else 1.0          # SAC tests were not testable (SAC did not learn)
-    jitter = np.linspace(-0.12, 0.12, len(d))
-    ax.scatter(d, y + jitter, s=12, color=MUTED, zorder=2, linewidths=0, alpha=fade)
-    tc = t_ci(d)
-    if not np.isnan(tc[0]):
-        ax.plot(tc, [y - 0.22, y - 0.22], color=INK, linewidth=0.7, zorder=3, alpha=fade)
-        for xe in tc:
-            ax.plot([xe, xe], [y - 0.28, y - 0.16], color=INK, linewidth=0.7, zorder=3, alpha=fade)
-    if not np.isnan(ci[0]):
-        ax.plot(ci, [y, y], color=INK, linewidth=1.6, zorder=3, alpha=fade)
-    ax.scatter([d.mean()], [y], s=34, color=INK, zorder=4, marker="D", alpha=fade)
-ax.axvline(0, color=MUTED, linewidth=0.8)
-ax.set_yticks([y for y, _ in ylabels])
-ax.set_yticklabels([s for _, s in ylabels], fontsize=7)
-ax.set_xlabel("Paired difference in return (positive = penalty)")
-for side in ("top", "right", "left"):
-    ax.spines[side].set_visible(False)
-ax.tick_params(axis="y", length=0)
-ax.set_ylim(-0.6, len(items) - 0.4)
-# Caption for the paper: dots = seeds; diamond and thick line = mean and 95% bootstrap CI;
-# thin bracketed line below = 95% t-interval; grey band = +/- minimum detectable effect; SAC rows faded.
+# ---------------------------------------------------------------- Figure: paired comparisons (Cumming estimation plot)
+# Top row: each seed's return under both conditions, joined by a line (the pairing).
+# Bottom row: the paired mean difference with its bootstrap sampling distribution, 95% bootstrap CI,
+# 95% t-interval and the +/- minimum detectable effect. CrossQ only (SAC did not learn the task).
+CCOL = {c: col for c, _, col in CONDS}
+CNAME = {"nofatigue": "No fatigue", "fixed": "Fixed", "drift": "Drift", "sudden": "Sudden"}
+PANELS = [("Cost of fatigue", "nofatigue", "fixed", FINAL), ("Drift penalty (H1)", "fixed", "drift", FINAL),
+          ("Sudden penalty (H4)", "fixed", "sudden", SUDDEN)]
+fig = plt.figure(figsize=(3.4, 3.05))
+gs = fig.add_gridspec(2, 3, height_ratios=[1.15, 1], hspace=0.62, wspace=0.12, left=0.15, right=0.99, top=0.9, bottom=0.08)
+top = [fig.add_subplot(gs[0, k]) for k in range(3)]
+bot = [fig.add_subplot(gs[1, k]) for k in range(3)]
+for k, (title, ca, cb, win) in enumerate(PANELS):
+    ss = sorted(set(seeds(runs, "crossq", ca)) & set(seeds(runs, "crossq", cb)))
+    A = np.array([window(runs[("crossq", ca, s_)], win) for s_ in ss])
+    Bv = np.array([window(runs[("crossq", cb, s_)], win) for s_ in ss])
+    d = A - Bv
+    ax = top[k]
+    for ya, yb in zip(A, Bv):
+        ax.plot([0, 1], [ya, yb], color="#b9b8b3", lw=0.6, zorder=1)
+    ax.scatter(np.zeros(len(A)), A, s=10, color=CCOL[ca], zorder=2, linewidths=0)
+    ax.scatter(np.ones(len(Bv)), Bv, s=10, color=CCOL[cb], zorder=2, linewidths=0)
+    for x, v, c in ((0, A, ca), (1, Bv, cb)):
+        ax.plot([x - 0.22, x + 0.22], [v.mean(), v.mean()], color=CCOL[c], lw=1.8, zorder=3, solid_capstyle="butt")
+    ax.set_xlim(-0.45, 1.45)
+    ax.set_xticks([0, 1])
+    ax.set_xticklabels([CNAME[ca], CNAME[cb]], fontsize=6.6)
+    ax.set_title(f"{title}\nn = {len(ss)}", fontsize=6.8, pad=3, linespacing=1.1)
+    ax.set_ylim(250, 680)
+    ax.grid(axis="y", color=GRID, lw=0.5)
+    # difference panel
+    ax = bot[k]
+    bs = np.random.default_rng(0).choice(d, (10_000, len(d))).mean(1)
+    kde = stats.gaussian_kde(bs, bw_method=0.35)
+    yy = np.linspace(bs.min(), bs.max(), 200)
+    w = kde(yy); w = 0.42 * w / w.max()
+    ax.fill_betweenx(yy, 0, w, color="#c4c3bd", lw=0, zorder=1)
+    m_ = mde(d)
+    ax.axhspan(-m_, m_, xmin=0.08, xmax=0.92, color="#f3f2ee", lw=0, zorder=0)
+    ax.axhline(0, color=INK, lw=0.6, zorder=1)
+    ci_, tc = boot_ci(d), t_ci(d)
+    ax.plot([0, 0], tc, color=INK, lw=0.6, zorder=2)
+    for e in tc:
+        ax.plot([-0.05, 0.05], [e, e], color=INK, lw=0.6, zorder=2)
+    ax.plot([0, 0], ci_, color=INK, lw=2.2, zorder=3, solid_capstyle="butt")
+    ax.scatter([0], [d.mean()], s=22, color=INK, zorder=4, edgecolors="white", linewidths=0.6)
+    M = lambda v: f"{v:.0f}".replace("-", "\u2212")  # noqa: E731
+    ax.text(0.5, 1.03, f"{M(d.mean())} [{M(ci_[0])}, {M(ci_[1])}]", transform=ax.transAxes, ha="center", va="bottom", fontsize=6.4, color=INK)
+    ax.set_xlim(-0.5, 0.6)
+    ax.set_xticks([])
+    ax.set_ylim(-200, 260)
+    if k == 0:
+        ax.text(-0.42, -m_ + 8, "\u00b1 MDE", fontsize=5.8, color=MUTED, ha="left", va="bottom")
+    ax.grid(axis="y", color=GRID, lw=0.5)
+for row in (top, bot):
+    for j, ax in enumerate(row):
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(axis="y", labelsize=6.4, length=2, width=0.5)
+        ax.tick_params(axis="x", length=0)
+        if j:
+            ax.tick_params(axis="y", labelleft=False, left=False)
+            ax.spines["left"].set_visible(False)
+for ax in bot:
+    ax.spines["bottom"].set_visible(False)
+top[0].set_ylabel("Evaluation return", fontsize=7)
+bot[0].set_ylabel("Paired difference\n(positive = cost)", fontsize=7, linespacing=1.1)
+fig.text(0.01, 0.985, "a", fontsize=9, weight="bold", va="top")
+fig.text(0.01, 0.43, "b", fontsize=9, weight="bold", va="top")
 for ext in ("png", "pdf"):
-    fig.savefig(f"figures/main_differences.{ext}", dpi=200, bbox_inches="tight")
+    fig.savefig(f"figures/main_differences.{ext}", dpi=300, bbox_inches="tight")
 plt.close(fig)
 
 # ---------------------------------------------------------------- Figure: penalty over training (paired, per evaluation)

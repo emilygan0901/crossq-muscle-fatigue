@@ -1,188 +1,101 @@
-"""Method figure in a journal (Nature-style) layout: Graphviz diagrams + one matplotlib panel.
+"""Method figure, typeset with TikZ/pgfplots for a consistent journal look.
 
-    python scripts/make_method_figure.py      # -> figures/method_figure.{svg,pdf,png}
+    python scripts/make_method_figure.py      # -> figures/method_figure.{pdf,png,svg}
 
-a  agent-environment loop (Graphviz)
-b  inside the environment, with our fatigue schedule (Graphviz)
-c  what the body has vs what a training batch contains (matplotlib): because the 1M buffer
-   never fills in a 500k-step run, a uniform batch's expected fatigue level is the running
-   mean of l(t) so far, which lags the body's current level.
-Needs: graphviz `dot`, `rsvg-convert`, matplotlib.
+a  agent-environment loop with the replay buffer, and inside the environment our fatigue
+   schedule, which sets the fatigued fraction MF of every muscle from the training step
+b  fatigue level of the body versus the expected level in a uniformly sampled training batch:
+   the 1M buffer never fills in a 500k-step run, so a batch's expected level is the running
+   mean of l(t) so far and lags the body.
+Needs pdflatex (tikz, pgfplots, sansmath), pdftoppm and pdftocairo.
 """
 import os
-import re
+import shutil
 import subprocess
+import tempfile
 
-import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+TEX = r"""\documentclass[border=2pt]{standalone}
+\usepackage[scaled]{helvet}\renewcommand\familydefault{\sfdefault}
+\usepackage[T1]{fontenc}\usepackage{sansmath}\sansmath
+\usepackage{tikz,pgfplots}\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepgfplotslibrary{groupplots}
+\definecolor{agent}{HTML}{178F65}\definecolor{agentF}{HTML}{EAF6F0}
+\definecolor{env}{HTML}{2A6FBF}\definecolor{envF}{HTML}{EEF3FA}
+\definecolor{ours}{HTML}{E0602A}\definecolor{oursF}{HTML}{FDEEE5}
+\definecolor{grey}{HTML}{6F6E69}\definecolor{greyF}{HTML}{F2F1EE}\definecolor{ink}{HTML}{222222}
+\definecolor{drift}{HTML}{EB6834}\definecolor{sudden}{HTML}{EDA100}\definecolor{fixed}{HTML}{2A78D6}
+\begin{document}\footnotesize\color{ink}
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=3pt, line width=0.6pt, align=center, inner sep=3pt},
+  arr/.style={-{Latex[length=3.2pt,width=2.6pt]}, line width=0.55pt, color=grey},
+  lab/.style={font=\scriptsize, align=center, text=ink},
+  note/.style={font=\tiny, text=grey}]
+% ---------------------------------------------------------------- panel a
+\node[font=\bfseries\normalsize] at (-0.25,1.55) {a};
+\node[box, draw=agent, fill=agentF, minimum width=2.55cm, minimum height=1.35cm] (agent) at (1.25,0.55)
+  {{\bfseries\color{agent}Agent (CrossQ)}\\[1pt] actor $\pi_\phi(a\mid s)$\\ critic $Q_\theta(s,a)$};
+\node[box, draw=ours, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.0)
+  {{\bfseries\color{ours}Fatigue schedule}\\ $\ell(t)$, \ $t$ = training step};
+\node[box, draw=env, fill=white, minimum width=2.95cm] (dyn) at (6.45,-0.1)
+  {{\bfseries\color{env}Hand Reach}, 39 muscles\\ activation $\le 1-\mathrm{MF}$};
+\coordinate (envtop) at ($(fat.north)+(0,0.36)$);
+\draw[-{Latex[length=3.2pt,width=2.6pt]}, line width=0.7pt, ours] (fat) -- node[right, font=\tiny, text=ours, xshift=1pt] {MF $=\ell(t)$ at reset} (dyn);
+\begin{scope}[on background layer]
+  \node[box, draw=env, fill=envF, fit=(fat)(dyn)(envtop), inner xsep=5pt, inner ysep=5pt,
+        ] (env) {};
+  \node[anchor=north west, font=\bfseries\scriptsize, text=env, inner sep=0pt] at ([xshift=4pt,yshift=-3pt]env.north west) {Environment};
+\end{scope}
+\node[box, draw=grey, fill=greyF, minimum width=2.55cm] (buf) at (3.85,-1.7)
+  {{\bfseries\color{grey}Replay buffer}\\ 1M transitions};
+\draw[arr] ([yshift=5pt]agent.east) -- node[lab, above] {$a_t$, 39 activations} ([yshift=5pt]agent.east -| env.west);
+\draw[arr] ([yshift=-9pt]agent.east -| env.west) -- node[lab, below] {$s_{t+1}$, $r_{t+1}$} ([yshift=-9pt]agent.east);
+\draw[arr] (env.south) |- node[lab, pos=0.25, right] {$(s_t, a_t, r_{t+1}, s_{t+1})$} (buf.east);
+\draw[arr] (buf.west) -| node[lab, pos=0.75, left] {uniform\\batch of 256} (agent.south);
+% ---------------------------------------------------------------- panel b
+\node[font=\bfseries\normalsize] at (-0.25,-2.45) {b};
+\begin{scope}[shift={(0.75cm,-4.75cm)}]
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.45cm, y descriptions at=edge left},
+  width=4.75cm, height=3.05cm,
+  xmin=0, xmax=500, ymin=-0.02, ymax=0.56, axis lines*=left, axis line style={line width=0.4pt, grey},
+  tick style={line width=0.4pt, grey}, tick align=outside, major tick length=2pt,
+  xtick={0,250,500}, xticklabels={0,250k,500k}, ytick={0,0.25,0.5},
+  yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  ticklabel style={font=\tiny}, label style={font=\scriptsize},
+  xlabel={training step}, xlabel style={yshift=3pt}, ylabel={fatigued fraction MF}, ylabel style={yshift=-4pt},
+  title style={font=\bfseries\scriptsize, at={(0,1)}, anchor=south west, yshift=-1pt},
+  every axis plot/.append style={line width=1.0pt}, samples=120, clip=false]
+\nextgroupplot[title=Drift]
+  \addplot[fixed, line width=0.6pt, domain=0:500] {0.5};
+  \addplot[drift, domain=0:500] {0.5*min(x/400,1)};
+  \addplot[drift, dashed, dash pattern=on 2.4pt off 1.4pt, domain=1:500] {x<=400 ? x/1600 : 0.5-100/x};
+  \node[font=\tiny, anchor=south east, text=fixed] at (axis cs:500,0.505) {Fixed};
+  \node[font=\tiny, anchor=east, align=right] at (axis cs:215,0.33) {body $\ell(t)$};
+  \node[font=\tiny, anchor=west] at (axis cs:150,0.05) {training batch (buffer mean)};
+  \node[font=\tiny, anchor=south east, text=drift] at (axis cs:500,0.305) {0.30 at 500k};
+\nextgroupplot[title=Sudden]
+  \addplot[fixed, line width=0.6pt, domain=0:500] {0.5};
+  \addplot[sudden] coordinates {(0,0) (250,0) (250,0.5) (500,0.5)};
+  \addplot[sudden, dashed, dash pattern=on 2.4pt off 1.4pt, domain=250:500] {0.5*(x-250)/x};
+  \addplot[sudden, dashed, dash pattern=on 2.4pt off 1.4pt] coordinates {(0,0.004) (250,0.004)};
+  \node[font=\tiny, anchor=south east, text=sudden!80!black] at (axis cs:500,0.26) {0.25 at 500k};
+\end{groupplot}
+\end{scope}
+\end{tikzpicture}
+\end{document}
+"""
 
-OUT = "figures"
-SRC = os.path.join(OUT, "src")
-os.makedirs(SRC, exist_ok=True)
-FONT = "Liberation Sans"          # metric-compatible with Arial/Helvetica
-AGENT, AGENT_F = "#178f65", "#eaf6f0"
-ENV, ENV_F = "#2a6fbf", "#eaf1fa"
-OURS, OURS_F = "#e0602a", "#fdeee5"
-GREY, GREY_F, INK = "#6f6e69", "#f2f1ee", "#222222"
-
-COMMON = f'''
-  graph [fontname="{FONT}", fontsize=7, bgcolor="transparent", pad=0.02, margin=0];
-  node  [fontname="{FONT}", fontsize=7, shape=box, style="rounded,filled", penwidth=0.6,
-         margin="0.07,0.035", fontcolor="{INK}"];
-  edge  [fontname="{FONT}", fontsize=6.5, penwidth=0.6, arrowsize=0.45, color="{GREY}",
-         fontcolor="{INK}"];
-'''
-
-
-def it(v, sub=None):
-    """Italic maths symbol with optional subscript, as a Graphviz HTML fragment."""
-    return f"<I>{v}</I>" + (f"<SUB>{sub}</SUB>" if sub else "")
-
-
-def card(title, color, lines, note=None):
-    rows = [f'<TR><TD><B><FONT COLOR="{color}">{title}</FONT></B></TD></TR>']
-    rows += [f"<TR><TD>{ln}</TD></TR>" for ln in lines]
-    if note:
-        rows.append(f'<TR><TD><FONT POINT-SIZE="6" COLOR="{GREY}">{note}</FONT></TD></TR>')
-    return "<<TABLE BORDER=\"0\" CELLPADDING=\"0.6\" CELLSPACING=\"0\">" + "".join(rows) + "</TABLE>>"
-
-
-PANEL_A = f'''digraph a {{ {COMMON}
-  rankdir=TB; nodesep=0.55; ranksep=0.3; newrank=true;
-  agent  [label={card("Agent (CrossQ)", AGENT,
-                       ["actor " + it("π") + "(" + it("a") + "|" + it("s") + ")",
-                        "critic " + it("Q") + "(" + it("s") + "," + it("a") + ")"],
-                       "batch renorm.<BR/>no target network")},
-          color="{AGENT}", fillcolor="{AGENT_F}"];
-  env    [label={card("Environment", ENV, ["Hand Reach"], "see b")},
-          color="{ENV}", fillcolor="{ENV_F}"];
-  buffer [label={card("Replay buffer", GREY, ["1M transitions"], "holds the whole run")},
-          color="{GREY}", fillcolor="{GREY_F}"];
-  {{ rank=same; agent; env; }}
-  agent -> env [label=<{it("a", "t")}, 39 muscle<BR/>activations>];
-  env -> agent [label=<{it("s", "t")}>];
-  env -> buffer [label=< transition<BR/> ({it("s", "t")}, {it("a", "t")}, {it("r", "t+1")}, {it("s", "t+1")} )>];
-  buffer -> agent [label=<uniform  <BR/>batch of 256  >];
-}}'''
-
-PANEL_B = f'''digraph b {{ {COMMON}
-  rankdir=TB; nodesep=0.12; ranksep=0.16;
-  ain  [shape=plaintext, style="", label=<{it("a", "t")}>, height=0.15];
-  rout [shape=plaintext, style="", label=<{it("r", "t+1")}>, height=0.15];
-  sout [shape=plaintext, style="", label=<{it("s", "t+1")}>, height=0.15];
-  subgraph cluster_env {{
-    label=<<B><FONT COLOR="{ENV}">Environment</FONT></B>>; labeljust=l;
-    style="rounded"; color="{ENV}"; penwidth=0.7; margin=7;
-    fat [label={card("Fatigue schedule", OURS,
-                     [it("ℓ") + "(" + it("t") + "),  " + it("t") + " = training step"],
-                     "this work")},
-         color="{OURS}", fillcolor="{OURS_F}", penwidth=0.9];
-    dyn [label={card("Muscle dynamics", ENV,
-                     ["MuJoCo, 39-muscle hand",
-                      "MA + MR + MF = 1,  activation ≤ 1 − MF"])},
-         color="{ENV}", fillcolor="white"];
-    rew [label={card("Reward", ENV, ["−" + it("d", "t") + " + bonus − penalty"])},
-         color="{ENV}", fillcolor="white"];
-    st  [label={card("State", ENV, ["joints, fingertips,", "errors, activations"])},
-         color="{ENV}", fillcolor="white"];
-  }}
-  fat -> dyn [label=<<FONT COLOR="{OURS}"> MF = {it("ℓ")}({it("t")})<BR/> at reset</FONT>>,
-              color="{OURS}", penwidth=0.9];
-  ain -> dyn;
-  dyn -> rew; dyn -> st;
-  rew -> rout; st -> sout;
-}}'''
-
-
-def dot(name, src):
-    path = os.path.join(SRC, name + ".dot")
-    open(path, "w").write(src)
-    svg = os.path.join(SRC, name + ".svg")
-    subprocess.run(["dot", "-Tsvg", path, "-o", svg], check=True)
-    return svg
-
-
-def panel_c(svg):
-    plt.rcParams.update({"font.family": FONT, "font.size": 6, "axes.linewidth": 0.5,
-                         "xtick.major.width": 0.5, "ytick.major.width": 0.5,
-                         "xtick.major.size": 2.5, "ytick.major.size": 2.5,
-                         "xtick.direction": "out", "ytick.direction": "out",
-                         "axes.spines.top": False, "axes.spines.right": False,
-                         "svg.fonttype": "path", "mathtext.fontset": "custom",
-                         "mathtext.it": f"{FONT}:italic", "mathtext.rm": FONT})
-    t = np.linspace(0.5, 500, 2000)                   # thousand steps
-    drift = 0.5 * np.clip(t / 400, 0, 1)
-    sudden = np.where(t >= 250, 0.5, 0.0)
-    run_mean = lambda y: np.cumsum(y) / np.arange(1, len(y) + 1)  # noqa: E731  (uniform grid)
-    fig, axes = plt.subplots(1, 2, figsize=(3.35, 1.3), sharey=True)
-    for ax, y, name, col in ((axes[0], drift, "Drift", "#eb6834"), (axes[1], sudden, "Sudden", "#eda100")):
-        ax.plot(t, np.full_like(t, 0.5), color="#2a78d6", lw=0.7, alpha=0.7, zorder=1)
-        ax.plot(t, y, color=col, lw=1.1, zorder=3)
-        ax.plot(t, run_mean(y), color=col, lw=1.1, ls=(0, (2.2, 1.4)), zorder=3)
-        ax.set_title(name, fontsize=6.5, weight="bold", pad=2, loc="left", color=INK)
-        ax.set_xlim(0, 500); ax.set_ylim(-0.02, 0.56)
-        ax.set_xticks([0, 250, 500]); ax.set_xticklabels(["0", "250k", "500k"])
-        ax.set_yticks([0, 0.25, 0.5])
-        ax.set_xlabel("training step", labelpad=1.5)
-    axes[0].set_ylabel(r"fatigued fraction MF", labelpad=2)
-    axes[0].text(500, 0.52, "Fixed (both lines)", ha="right", va="bottom", fontsize=5.8, color="#2a78d6")
-    # direct labels on the Drift panel only (same meaning on both)
-    axes[0].annotate(r"body, $\ell(t)$", xy=(280, 0.35), xytext=(140, 0.42), fontsize=5.8,
-                     color=INK, ha="center", arrowprops=dict(arrowstyle="-", lw=0.4, color=INK))
-    axes[0].annotate("training batch\n(buffer mean)", xy=(330, 0.206), xytext=(400, 0.06),
-                     fontsize=5.8, color=INK, ha="center",
-                     arrowprops=dict(arrowstyle="-", lw=0.4, color=INK))
-    axes[1].annotate("still 0.25\nat 500k", xy=(495, 0.247), xytext=(430, 0.06), fontsize=5.8, color=INK,
-                     ha="center", arrowprops=dict(arrowstyle="-", lw=0.4, color=INK))
-    fig.subplots_adjust(left=0.13, right=0.97, bottom=0.27, top=0.89, wspace=0.22)
-    fig.savefig(svg, transparent=True)
-    plt.close(fig)
-    return svg
-
-
-def size(svg_text):
-    w = float(re.search(r'<svg[^>]*\swidth="([\d.]+)pt"', svg_text).group(1))
-    h = float(re.search(r'<svg[^>]*\sheight="([\d.]+)pt"', svg_text).group(1))
-    vb = re.search(r'viewBox="([^"]+)"', svg_text).group(1)
-    return w, h, vb
-
-
-def inner(svg_text):
-    body = re.sub(r"<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--.*?-->", "", svg_text, flags=re.S)
-    return re.sub(r"^\s*<svg[^>]*>|</svg>\s*$", "", body.strip(), flags=re.S)
-
-
-def compose(parts, out_svg, width=250.0, lead=11.0, gap=7.0):
-    """Stack panels vertically; bold lower-case letters at top-left (journal style)."""
-    y, chunks = 0.0, []
-    for letter, path, center in parts:
-        s = open(path).read()
-        w, h, vb = size(s)
-        k = min(1.0, (width - lead) / w)
-        x = lead + ((width - lead - w * k) / 2 if center else 0)
-        chunks.append(f'<text x="0" y="{y + 8:.1f}" font-family="{FONT}" font-weight="bold" '
-                      f'font-size="9" fill="{INK}">{letter}</text>')
-        chunks.append(f'<svg x="{x:.2f}" y="{y + 2:.2f}" width="{w * k:.2f}" height="{h * k:.2f}" '
-                      f'viewBox="{vb}" xmlns="http://www.w3.org/2000/svg" '
-                      f'xmlns:xlink="http://www.w3.org/1999/xlink">{inner(s)}</svg>')
-        y += h * k + 2 + gap
-    H = y - gap
-    open(out_svg, "w").write(
-        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'width="{width}pt" height="{H:.1f}pt" viewBox="0 0 {width} {H:.1f}">'
-        f'<rect width="100%" height="100%" fill="white"/>' + "".join(chunks) + "</svg>")
-
-
-if __name__ == "__main__":
-    a = dot("method_a", PANEL_A)
-    b = dot("method_b", PANEL_B)
-    c = panel_c(os.path.join(SRC, "method_c.svg"))
-    for p in (a, b, c):
-        print(p, size(open(p).read())[:2])
-    final = os.path.join(OUT, "method_figure.svg")
-    compose([("a", a, True), ("b", b, True), ("c", c, False)], final)
-    subprocess.run(["rsvg-convert", "-f", "pdf", final, "-o", final[:-4] + ".pdf"], check=True)
-    subprocess.run(["rsvg-convert", "-z", "4", final, "-o", final[:-4] + ".png"], check=True)
-    print("saved", final[:-4] + ".{svg,pdf,png}")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "figures")
+d = tempfile.mkdtemp()
+open(os.path.join(d, "f.tex"), "w").write(TEX)
+r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "f.tex"], cwd=d,
+                   stdout=subprocess.PIPE, text=True)
+if r.returncode:
+    print(r.stdout[-3000:])
+    raise SystemExit("pdflatex failed")
+pdf = os.path.join(OUT, "method_figure.pdf")
+shutil.copy(os.path.join(d, "f.pdf"), pdf)
+subprocess.run(["pdftoppm", "-png", "-r", "400", "-singlefile", pdf, os.path.join(OUT, "method_figure")], check=True)
+subprocess.run(["pdftocairo", "-svg", pdf, os.path.join(OUT, "method_figure.svg")], check=True)
+shutil.rmtree(d)
+print("figures/method_figure.{pdf,png,svg}")
