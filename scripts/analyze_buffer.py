@@ -138,6 +138,23 @@ for name, d in rows:
 lines += ["", f"Validity check: Fixed 50k solved fraction, final window, mean {solved.mean():.0%} "
           f"(per seed {', '.join(f'{v:.0%}' for v in solved)}). Threshold 20%.", "",
           f"**Verdict (Amendment 5 rule): {verdict}**", ""]
+# ---- post hoc (written after seeing Batch 10, not part of Amendment 5): gap added by the drop, as in
+# scripts/analyze_sudden_windows.py. Removes the pre-drop gap, which Amendment 5 did not anticipate.
+PRE = (200_000, 250_000)
+gap = lambda b, s, w: window(R(b, "fixed", s), w) - window(R(b, "sudden", s), w)  # noqa: E731
+added = {b: per_seed(lambda s: gap(b, s, W) - gap(b, s, PRE)) for b in ("1M", "50k")}
+lines += ["## Post hoc (not pre-registered)", "",
+          "Gap added by the drop = (Fixed - Sudden over 255k-350k) minus (Fixed - Sudden over 200k-250k).", "",
+          "| Quantity | Mean | 95% bootstrap CI | 95% t-interval | MDE | Per seed |", "|---|---|---|---|---|---|"]
+for name, d in [("Pre-drop gap, 50k (Fixed - Sudden, 200k-250k)", per_seed(lambda s: gap("50k", s, PRE))),
+                ("Pre-drop gap, 1M", per_seed(lambda s: gap("1M", s, PRE))),
+                ("Gap added by the drop, 1M", added["1M"]),
+                ("Gap added by the drop, 50k", added["50k"]),
+                ("Gap added, 50k minus 1M", added["50k"] - added["1M"])]:
+    b, t = boot_ci(d), t_ci(d)
+    lines.append(f"| {name} | {d.mean():.1f} | [{b[0]:.1f}, {b[1]:.1f}] | [{t[0]:.1f}, {t[1]:.1f}] | "
+                 f"{mde(d):.0f} | {', '.join(f'{v:.0f}' for v in d)} |")
+lines.append("")
 open("tables/buffer_test.md", "w").write("\n".join(lines))
 print("\n".join(lines))
 

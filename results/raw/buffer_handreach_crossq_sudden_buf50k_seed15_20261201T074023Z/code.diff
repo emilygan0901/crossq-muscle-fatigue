@@ -1,0 +1,41 @@
+diff --git a/train.py b/train.py
+index 789a9ab..0144c39 100644
+--- a/train.py
++++ b/train.py
+@@ -22,6 +22,7 @@ from sbx.sac.actor_critic_evaluation_callback import CriticBiasCallback, EvalCal
+ from sbx.sac.utils import *
+ 
+ import gymnasium as gym
++import fatigue_drift  # coursework: registers MyoSuite + fatigue-drift envs (kit/src/fatigue_drift.py)
+ from shimmy.registration import DM_CONTROL_SUITE_ENVS
+ 
+ 
+@@ -199,7 +200,8 @@ with wandb.init(
+         tau=args.tau,
+         gamma=0.99 if not args.env == 'Swimmer-v4' else 0.9999,
+         verbose=0,
+-        buffer_size=1_000_000,
++        # coursework (Amendment 5): replay buffer size from BUFFER_SIZE (default 1M, as in the original)
++        buffer_size=int(os.environ.get("BUFFER_SIZE", "1000000")),
+         seed=seed,
+         stats_window_size=1,  # don't smooth the episode return stats over time
+         tensorboard_log=f"logs/{group + 'seed=' + str(seed) + '_time=' + str(experiment_time)}/",
+@@ -217,7 +219,8 @@ with wandb.init(
+         jax_random_key_for_seeds=args.seed,
+         best_model_save_path=None,
+         log_path=eval_log_dir, eval_freq=eval_freq,
+-        n_eval_episodes=1, deterministic=True, render=False
++        # coursework: number of evaluation episodes from N_EVAL_EPISODES (default 1, as in the original)
++        n_eval_episodes=int(os.environ.get("N_EVAL_EPISODES", "1")), deterministic=True, render=False
+     )
+ 
+     # Callback that evaluates q bias according to the REDQ paper.
+@@ -234,3 +237,8 @@ with wandb.init(
+         [eval_callback, WandbCallback(verbose=0,)]
+     )
+     model.learn(total_timesteps=total_timesteps, progress_bar=True, callback=callback_list)
++
++    # coursework (Amendment 4): optionally evaluate the final policy at fixed fatigue levels (kit/src/fatigue_sweep.py)
++    if os.environ.get("FATIGUE_SWEEP"):
++        import fatigue_sweep
++        fatigue_sweep.run(model, args.env, seed)

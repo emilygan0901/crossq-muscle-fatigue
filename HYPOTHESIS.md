@@ -287,3 +287,11 @@ reported as non-informative.
 
 *Compute.* 10 CrossQ runs at about 130-160 min each, two at a time on 2x T4, in two Kaggle sessions
 (6 runs, then 4 runs), about 25 GPU-hours. A margin of one session is kept for reruns.
+
+**Amendment 5 outcome (1 Dec 2026, recorded after the runs).** All ten runs completed (same code commit,
+GPU and driver as the main runs. Package lists differ only in cmake and flatten-dict). The validity
+check failed. CrossQ Fixed with the 50k buffer solved 2% of final-window episodes, and both 50k
+conditions declined after about 350k steps. Under the rule above the test is non-informative. B1 was
+−100.0 [−116.5, −79.7], but it is not interpretable, because with the small buffer Sudden was already
+188 points above Fixed before the drop, which this amendment did not anticipate. A post hoc analysis
+that removes the pre-drop gap is reported separately in `tables/buffer_test.md` and labelled as such.
