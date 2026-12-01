@@ -432,26 +432,34 @@ def paired_curve(a_cond, b_cond, smooth=3):
     return tt / 1000, D.mean(0), lo, hi, len(ss)
 
 
-fig, axes = plt.subplots(2, 1, figsize=(3.4, 3.5), sharex=True, sharey=True)
+fig, axes = plt.subplots(2, 1, figsize=(3.4, 3.7), sharex=True, sharey=True)
+curves = {c: paired_curve("fixed", c) for c in ("drift", "sudden")}
+ylim = 50 * np.ceil(max(max(abs(c[2]).max(), abs(c[3]).max()) for c in curves.values()) / 50)
 for ax, cond, win, wlab, mark in ((axes[0], "drift", (400, 500), "H1 window", (400, "drift ends")),
                                   (axes[1], "sudden", (255, 350), "H4 window", (250, "sudden drop"))):
-    tt, m, lo, hi, n = paired_curve("fixed", cond)
+    tt, m, lo, hi, n = curves[cond]
     ax.axvspan(*win, color=GRID, alpha=0.6, linewidth=0, zorder=0)
     ax.fill_between(tt, lo, hi, color=COLOR[cond], alpha=0.22, linewidth=0)
     ax.plot(tt, m, color=COLOR[cond], linewidth=1.5)
     ax.axhline(0, color=INK, linewidth=0.7)
     ax.axvline(mark[0], color=MUTED, linestyle=(0, (2, 2)), linewidth=0.8)
-    ax.text(mark[0] - 6, 170, mark[1], rotation=90, ha="right", va="top", fontsize=6.5, color=MUTED)
-    ax.text(sum(win) / 2, -175, wlab, ha="center", va="bottom", fontsize=6.5, color=MUTED)
-    ax.set_title(f"Fixed minus {LABEL[cond]} (n = {n} seed pairs)", fontsize=8)
+    # labels sit in a strip above the plotting area, so they never cover the data:
+    # the event label ends just left of its line, the window label starts inside its band
+    strip = dict(xycoords=("data", "axes fraction"), textcoords="offset points", va="bottom",
+                 fontsize=6.5, color=MUTED, annotation_clip=False)
+    ax.annotate(mark[1], (mark[0], 1.0), xytext=(-2, 2), ha="right", **strip)
+    ax.annotate(wlab, (win[0], 1.0), xytext=(2, 2), ha="left", **strip)
+    ax.plot([mark[0], mark[0]], [1.0, 1.06], transform=ax.get_xaxis_transform(), color=MUTED,
+            linewidth=0.8, linestyle=(0, (2, 2)), clip_on=False)
+    ax.set_title(f"Fixed minus {LABEL[cond]} (n = {n} seed pairs)", fontsize=8, pad=14)
     ax.set_ylabel("Penalty in return")
-    ax.set_ylim(-185, 185)
+    ax.set_ylim(-ylim, ylim)
     ax.grid(axis="y", color=GRID, linewidth=0.6)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
 axes[1].set_xlabel("Training steps (thousands)")
-fig.subplots_adjust(hspace=0.35)
-for ext in ("png", "pdf"):
+fig.subplots_adjust(hspace=0.55)
+for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/penalty_time.{ext}", dpi=200, bbox_inches="tight")
 plt.close(fig)
 

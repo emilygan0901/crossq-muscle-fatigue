@@ -2,6 +2,8 @@
 |---|---|---|---|---|---|---|
 | bridge_walker2d_crossq | 1 | 1 | 113-113 | 1.9 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
 | bridge_walker2d_sac | 1 | 1 | 49-49 | 0.8 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
+| buffer_handreach_crossq_fixed_buf50k | 5 | 5 | 133-136 | 11.2 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
+| buffer_handreach_crossq_sudden_buf50k | 5 | 5 | 132-138 | 11.3 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
 | main_handreach_crossq_drift | 8 | 8 | 127-139 | 18.1 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
 | main_handreach_crossq_fixed | 8 | 8 | 137-143 | 18.6 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
 | main_handreach_crossq_nofatigue | 8 | 8 | 131-151 | 18.5 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
@@ -20,7 +22,7 @@
 | sweep_handreach_crossq_fixed | 3 | 3 | 135-140 | 6.9 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
 | sweep_handreach_crossq_nofatigue | 3 | 3 | 134-141 | 6.8 | Tesla T4 | jax 0.4.19, mujoco 3.1.2, gymnasium 0.29.1, myosuite 2.8.4 |
 
-Total: 135.1 GPU-hours over 68 runs (one run per GPU; Kaggle sessions with 2 GPUs run two at a time). Python 3.11.5. Hyperparameters: see `configs/` (TRAIN_ARGS); summary below.
+Total: 157.5 GPU-hours over 78 runs (one run per GPU; Kaggle sessions with 2 GPUs run two at a time). Python 3.11.5. Hyperparameters: see `configs/` (TRAIN_ARGS); summary below.
 
 | Setting | CrossQ | SAC |
 |---|---|---|

@@ -158,25 +158,36 @@ lines.append("")
 open("tables/buffer_test.md", "w").write("\n".join(lines))
 print("\n".join(lines))
 
-# ---------------------------------------------------------------- figure
-fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.4), sharey=True)
-for ax, buf in zip(axes, ("1M", "50k")):
-    for c, lab in (("fixed", "Fixed 0.5"), ("sudden", "Sudden at 250k")):
+# ---------------------------------------------------------------- figure (one column of the paper)
+LAB = {"fixed": "Fixed 0.5", "sudden": "Sudden at 250k"}
+fig, axes = plt.subplots(1, 2, figsize=(3.4, 1.85), sharey=True)
+for ax, buf, title in zip(axes, ("1M", "50k"), ("1M buffer (main runs)", "50k buffer")):
+    for c in ("fixed", "sudden"):
         t = R(buf, c, SEEDS[0])["t"]
         y = np.array([R(buf, c, s)["r"] for s in SEEDS])
+        y = np.array([np.convolve(v, np.ones(3) / 3, "valid") for v in y])   # no edge artefacts
+        t = t[1:-1]
         b = np.random.default_rng(0).choice(len(SEEDS), (2000, len(SEEDS)))
         lo_, hi_ = np.percentile(y[b].mean(1), [2.5, 97.5], axis=0)
         ax.fill_between(t / 1e3, lo_, hi_, color=COLOR[c], alpha=0.18, lw=0)
-        ax.plot(t / 1e3, y.mean(0), color=COLOR[c], lw=1.5, label=lab)
-    ax.axvline(250, color=MUTED, lw=0.8, ls="--")
-    ax.axvspan(250, 350, color=GRID, alpha=0.5, lw=0)
-    ax.set_title(f"Replay buffer {buf}", fontsize=8, loc="left")
-    ax.set_xlabel("Environment steps (thousands)")
-    ax.grid(color=GRID, lw=0.6)
+        ax.plot(t / 1e3, y.mean(0), color=COLOR[c], lw=1.2, label=LAB[c])
+    ax.axvspan(250, 350, color=GRID, alpha=0.6, lw=0, zorder=0)
+    ax.axvline(250, color=MUTED, lw=0.8, ls=(0, (2, 2)))
+    ax.annotate("drop", (250, 1.0), xycoords=("data", "axes fraction"), xytext=(-2, 2),
+                textcoords="offset points", ha="right", va="bottom", fontsize=6, color=MUTED)
+    ax.plot([250, 250], [1.0, 1.06], transform=ax.get_xaxis_transform(), color=MUTED, lw=0.8,
+            ls=(0, (2, 2)), clip_on=False)
+    ax.set_title(title, fontsize=7.5, pad=12)
+    ax.set_xlabel("Training steps (thousands)", fontsize=7)
+    ax.set_xticks([0, 250, 500])
+    ax.set_ylim(-80, 650)
+    ax.tick_params(labelsize=6.4, length=2, width=0.5)
+    ax.grid(axis="y", color=GRID, lw=0.6)
     ax.spines[["top", "right"]].set_visible(False)
-axes[0].set_ylabel("Evaluation return")
-axes[0].legend(frameon=False, loc="lower right")
-fig.tight_layout()
-for ext in ("pdf", "png"):
-    fig.savefig(f"figures/buffer_curves.{ext}", dpi=300)
-print("wrote tables/buffer_test.md, figures/buffer_curves.{pdf,png}")
+axes[0].set_ylabel("Evaluation return", fontsize=7)
+h, l = axes[0].get_legend_handles_labels()
+fig.legend(h, l, loc="lower center", ncol=2, frameon=False, fontsize=6.5, bbox_to_anchor=(0.5, -0.02))
+fig.tight_layout(rect=(0, 0.08, 1, 1), w_pad=0.6)
+for ext in ("pdf", "png", "svg"):
+    fig.savefig(f"figures/buffer_curves.{ext}", dpi=300, bbox_inches="tight")
+print("wrote tables/buffer_test.md, figures/buffer_curves.{pdf,png,svg}")
