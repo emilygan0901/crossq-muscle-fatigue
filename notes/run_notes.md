@@ -24,6 +24,7 @@ the MyoSuite batches), checks, the batch command, and a cell that zips the new r
 | Batch 5 | [[notebook name, version]] | `results_7.zip` |
 | Batch 6 | [[notebook name, version]] | `results_8.zip` |
 | Batch 9 | [[notebook name, version]] | `results_9.zip` |
+| Batch 10 | [[notebook name, version]] | `batch10_12010958.zip` |
 
 ## Chronology
 
@@ -40,6 +41,7 @@ the MyoSuite batches), checks, the batch command, and a cell that zips the new r
 | 14 Nov | Batch 5 | CrossQ Fixed + Drift seeds 16-18, pilot of CrossQ without batch normalisation | Pilot failed its pre-registered pass rule (Amendment 3) |
 | 15 Nov | Batch 6 | CrossQ No fatigue seeds 16-18, SAC all conditions seeds 13-15 | All planned experiments complete |
 | 22 Nov | Batch 9 | CrossQ No fatigue + Fixed seeds 11-13 with a final fatigue sweep (`configs/sweep/`) | Amendment 4, exploratory, written before the runs. `tables/sweep_crossq.md` |
+| 30 Nov | Batch 10 | CrossQ Fixed + Sudden seeds 11-15 with a 50k replay buffer (`configs/buffer/`), one session, all 10 runs completed | Amendment 5, written before the runs. Validity check failed (Fixed solved 2% of final-window episodes), so the pre-registered test is non-informative. Post hoc gap analysis in `tables/buffer_test.md` |
 
 Batches 7-8 (CrossQ without batch normalisation, all conditions) were not run because their pilot
 failed.
@@ -88,6 +90,6 @@ failed.
 ## Local checks (not results)
 
 The code was also run on a CPU in the AI assistant's workspace, only to check that it works:
-short runs of a few thousand steps (for example of the sweep code before Batch 9), the unit tests
+short runs of a few thousand steps (for example of the sweep code before Batch 9, and a check that `BUFFER_SIZE` reaches the replay buffer before Batch 10), the unit tests
 in `tests/`, and probes such as `scripts/check_activation_saturation.py`. None of these short runs
 is reported as a result. Every reported learning result comes from the Kaggle runs above.

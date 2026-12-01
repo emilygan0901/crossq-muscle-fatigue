@@ -72,3 +72,13 @@ The three elbow-task pilots of 6 Nov 2026 (CrossQ, SAC first attempt with wrong 
 | sweep_handreach_crossq_nofatigue_seed12_20261122T023013Z | configs/sweep/handreach_crossq_nofatigue_sweep.cfg | 12 | 0 | 136 | |
 | sweep_handreach_crossq_nofatigue_seed13_20261122T044535Z | configs/sweep/handreach_crossq_nofatigue_sweep.cfg | 13 | 0 | 134 | |
 | sweep_handreach_crossq_fixed_seed13_20261122T044624Z | configs/sweep/handreach_crossq_fixed_sweep.cfg | 13 | 0 | 137 | |
+| buffer_handreach_crossq_fixed_buf50k_seed11_20261130T224033Z | configs/buffer/handreach_crossq_fixed_buf50k.cfg | 11 | 0 | 136 | Amendment 5 |
+| buffer_handreach_crossq_fixed_buf50k_seed12_20261201T005517Z | configs/buffer/handreach_crossq_fixed_buf50k.cfg | 12 | 0 | 133 | Amendment 5 |
+| buffer_handreach_crossq_fixed_buf50k_seed13_20261201T030753Z | configs/buffer/handreach_crossq_fixed_buf50k.cfg | 13 | 0 | 134 | Amendment 5 |
+| buffer_handreach_crossq_fixed_buf50k_seed14_20261201T052719Z | configs/buffer/handreach_crossq_fixed_buf50k.cfg | 14 | 0 | 133 | Amendment 5 |
+| buffer_handreach_crossq_fixed_buf50k_seed15_20261201T073923Z | configs/buffer/handreach_crossq_fixed_buf50k.cfg | 15 | 0 | 135 | Amendment 5 |
+| buffer_handreach_crossq_sudden_buf50k_seed11_20261130T224035Z | configs/buffer/handreach_crossq_sudden_buf50k.cfg | 11 | 0 | 135 | Amendment 5 |
+| buffer_handreach_crossq_sudden_buf50k_seed12_20261201T005642Z | configs/buffer/handreach_crossq_sudden_buf50k.cfg | 12 | 0 | 136 | Amendment 5 |
+| buffer_handreach_crossq_sudden_buf50k_seed13_20261201T031240Z | configs/buffer/handreach_crossq_sudden_buf50k.cfg | 13 | 0 | 135 | Amendment 5 |
+| buffer_handreach_crossq_sudden_buf50k_seed14_20261201T052721Z | configs/buffer/handreach_crossq_sudden_buf50k.cfg | 14 | 0 | 132 | Amendment 5 |
+| buffer_handreach_crossq_sudden_buf50k_seed15_20261201T074023Z | configs/buffer/handreach_crossq_sudden_buf50k.cfg | 15 | 0 | 138 | Amendment 5 |
