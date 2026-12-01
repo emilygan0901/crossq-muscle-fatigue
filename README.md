@@ -83,19 +83,22 @@ notes/run_notes.md          chronology of all batches, Kaggle notebooks, what di
 
 ## Installation
 
-Tested on Linux with Python 3.11.5 and an NVIDIA GPU (CUDA 12). Exact versions of every package
-are in `environment/requirements-myosuite.txt` (MyoSuite runs) and
-`environment/requirements-reproduction.txt` (Walker2d reproduction). On Kaggle,
-`environment/setup_kaggle.sh` does all of the steps below. Elsewhere:
+**You need** Linux, an NVIDIA GPU with a CUDA 12 driver (all results were produced on an NVIDIA
+Tesla T4, driver 580), `git`, and `uv` (`pip install uv`). Python 3.11.5 is installed by `uv`.
+The pinned JAX build is GPU-only; for a CPU-only check, see "Quick check" below. On Kaggle
+(Internet on, accelerator "GPU T4 x2"), `bash kit/environment/setup_kaggle.sh` run from
+`/kaggle/working` after step 1 does steps 1 and 2 for you.
 
 ```bash
-# 1. this repository and the authors' code at the commit we built from, with our patch
+mkdir work && cd work        # everything below lives in this folder
+
+# 1. this repository (as kit/) and the authors' code at the commit we built from, with our patch
 git clone https://github.com/emilygan0901/crossq-muscle-fatigue.git kit
 git clone https://github.com/adityab/CrossQ.git CrossQ-dev
-cd CrossQ-dev && git checkout a318a266679bec3f9d93c44e029860a6da077c89 \
-  && git apply ../kit/patches/crossq_coursework.patch && cd ..
+(cd CrossQ-dev && git checkout a318a266679bec3f9d93c44e029860a6da077c89 \
+   && git apply ../kit/patches/crossq_coursework.patch)
 
-# 2. the MyoSuite environment with the exact versions used (uv: pip install uv)
+# 2. the MyoSuite environment, with the exact versions used
 uv venv --python 3.11.5 env-dev
 grep -v '^-e \|^#' kit/environment/requirements-myosuite.txt > req_dev.txt
 uv pip install --python env-dev/bin/python --no-deps -r req_dev.txt \
@@ -104,15 +107,40 @@ uv pip install --python env-dev/bin/python --no-deps -e CrossQ-dev
 uv pip install --python env-dev/bin/python --no-deps --reinstall \
   nvidia-cusolver-cu12==11.7.5.82 nvidia-cudnn-cu12==8.9.7.29   # see note below
 
-# 3. check
+# 3. check: should print a CUDA device and MuJoCo 3.1.2
 env-dev/bin/python -c "import jax, mujoco, myosuite; print(jax.devices(), mujoco.__version__)"
+
+# 4. tell the scripts where the code and Python are (the defaults are Kaggle's /kaggle/working)
+export CODE_DIR_DEV=$PWD/CrossQ-dev PYTHON_DEV=$PWD/env-dev/bin/python
 ```
 
-The last install step is needed because torch 2.0.1, pulled in by MyoSuite, overwrites CUDA 12
-libraries that JAX needs. The reproduction environment is built from the authors' own instructions
-(`HOW_TO_RUN.md`, "Software environments"). The scripts expect the code and Python in
-`/kaggle/working` by default; elsewhere set `CODE_DIR_DEV` and `PYTHON_DEV` (and `CODE_DIR_REPRO`,
-`PYTHON_REPRO` for the reproduction).
+The reinstall in step 2 is needed because torch 2.0.1, pulled in by MyoSuite, overwrites CUDA 12
+libraries that JAX needs.
+
+**Only for the Walker2d reproduction**, a second environment with the authors' own pins and their
+code without our patch:
+
+```bash
+git clone https://github.com/adityab/CrossQ.git CrossQ-baseline
+(cd CrossQ-baseline && git checkout a318a266679bec3f9d93c44e029860a6da077c89)
+uv venv --python 3.11.5 env-repro
+grep -v '^-e \|^#' kit/environment/requirements-reproduction.txt > req_repro.txt
+uv pip install --python env-repro/bin/python --no-deps -r req_repro.txt \
+  -f https://storage.googleapis.com/jax-releases/jax_cuda_releases.html
+uv pip install --python env-repro/bin/python --no-deps -e CrossQ-baseline
+export CODE_DIR_REPRO=$PWD/CrossQ-baseline PYTHON_REPRO=$PWD/env-repro/bin/python
+```
+
+**Quick check (CPU, about 10 min).** To check the installation without a GPU, install CPU JAX in
+place of the CUDA build (`uv pip install --python env-dev/bin/python --no-deps jaxlib==0.4.19`),
+then run a shortened copy of a config. This trains for 1,000 updates only and is not a result:
+
+```bash
+cd kit
+sed 's/^TOTAL_STEPS=.*/TOTAL_STEPS=6000/' configs/main/handreach_crossq_fixed.cfg > /tmp/smoke.cfg
+JAX_PLATFORMS=cpu RESULTS_ROOT=$PWD/smoke/raw scripts/run_experiment.sh /tmp/smoke.cfg 11 0
+# expected last line: [done] ...: exit 0, ... min, results saved
+```
 
 ## Data and environment setup
 
@@ -135,7 +163,7 @@ There are two environments, and every run folder records its own exact package l
 
 | Environment | Used for | Key versions | File |
 |---|---|---|---|
-| `env-baseline` | Walker2d reproduction | authors' pins: MuJoCo 2.3.7, gymnasium 0.29.1, torch 2.1.2, plus cuDNN 8.9.7.29 | `environment/requirements-reproduction.txt` |
+| `env-repro` | Walker2d reproduction | authors' pins: MuJoCo 2.3.7, gymnasium 0.29.1, torch 2.1.2, plus cuDNN 8.9.7.29 | `environment/requirements-reproduction.txt` |
 | `env-dev` | all MyoSuite runs and the bridge runs | MyoSuite 2.8.4, MuJoCo 3.1.2, gymnasium 0.29.1, torch 2.0.1 | `environment/requirements-myosuite.txt` |
 
 The core packages (JAX, jaxlib, MuJoCo, MyoSuite, torch, gymnasium, Flax, Optax,
@@ -149,13 +177,20 @@ To rebuild `env-dev` and the patched CrossQ code on Kaggle (Internet on, GPU T4 
 cd /kaggle/working && bash kit/environment/setup_kaggle.sh   # after cloning this repo as kit/
 ```
 
-`HOW_TO_RUN.md` describes the reproduction environment and the setup in more detail.
+`HOW_TO_RUN.md` describes both environments and the Kaggle setup in more detail.
 
 ## Reproducing the experiments
 
-One run: `scripts/run_experiment.sh <config> <seed> <gpu>`. Several runs spread over the GPUs:
-`PER_GPU=1 scripts/run_batch.sh <config>:<seed> ...`. Each run writes a folder to `results/raw/`
-and a row to `results/run_log.md`.
+Run every command from inside `kit/`, after the `export` lines of the installation.
+
+- One run: `scripts/run_experiment.sh <config> <seed> <gpu index>`.
+- Several runs spread over the GPUs, one at a time per GPU: `PER_GPU=1 scripts/run_batch.sh <config>:<seed> ...`.
+
+Each run writes one folder (config copy, exact command, versions, GPU, log and `evaluations.npz`)
+and appends a row to a run log. **Write your runs to a new folder**, because `results/raw/` already
+holds our 78 runs and the analysis would then find two runs for the same condition and seed. Set
+`RESULTS_ROOT` for both commands, for example `export RESULTS_ROOT=$PWD/myresults/raw`, and later
+analyse `myresults` instead of `results` (next section).
 
 | Experiment | Configs | Seeds | Runs | GPU-hours |
 |---|---|---|---|---|
@@ -192,24 +227,48 @@ TRAIN_ARGS="-algo sac -critic_activation relu -lr 0.001 -utd 1 -policy_delay 3 -
 
 (`-algo sac` with `-crossq_style 1 -bn 1` is how the authors' code selects CrossQ.)
 
-Baseline and proposed experiment, as run (seeds as in the table above):
+The complete set, as run (one line per experiment, with all seeds):
 
 ```bash
-# baseline: SAC under the four conditions, and the Walker2d reproduction
-PER_GPU=1 scripts/run_batch.sh configs/main/handreach_sac_fixed.cfg:11 configs/main/handreach_sac_drift.cfg:11
-scripts/run_experiment.sh configs/repro/walker2d_crossq.cfg 1 0
-# proposed: CrossQ under the four conditions (seeds 11-18, Sudden 11-15)
-PER_GPU=1 scripts/run_batch.sh configs/main/handreach_crossq_fixed.cfg:11 configs/main/handreach_crossq_drift.cfg:11
-# Amendment 5: 50k replay buffer
-PER_GPU=1 scripts/run_batch.sh configs/buffer/handreach_crossq_fixed_buf50k.cfg:11 configs/buffer/handreach_crossq_sudden_buf50k.cfg:11
+export RESULTS_ROOT=$PWD/myresults/raw
+seeds() { for s in "$@"; do for c in $CONFIGS; do echo "$c:$s"; done; done; }
+
+# Walker2d reproduction (baseline paper result), needs the env-repro environment
+CONFIGS="configs/repro/walker2d_crossq.cfg configs/repro/walker2d_sac.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 1 2 3 4 5)
+
+# baseline on Hand Reach: SAC under No fatigue, Fixed and Drift
+CONFIGS="configs/main/handreach_sac_nofatigue.cfg configs/main/handreach_sac_fixed.cfg configs/main/handreach_sac_drift.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13 14 15)
+
+# proposed experiment: CrossQ under the four conditions
+CONFIGS="configs/main/handreach_crossq_nofatigue.cfg configs/main/handreach_crossq_fixed.cfg configs/main/handreach_crossq_drift.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13 14 15 16 17 18)
+CONFIGS="configs/main/handreach_crossq_sudden.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13 14 15)
+
+# Amendment 4 (final-policy sweep) and Amendment 5 (50k replay buffer)
+CONFIGS="configs/sweep/handreach_crossq_nofatigue_sweep.cfg configs/sweep/handreach_crossq_fixed_sweep.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13)
+CONFIGS="configs/buffer/handreach_crossq_fixed_buf50k.cfg configs/buffer/handreach_crossq_sudden_buf50k.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13 14 15)
 ```
+
+The pilots and bridge runs use `configs/pilot/` and `configs/bridge/` with seed 1 in the same way.
+With two T4 GPUs the whole set takes about 80 hours of wall-clock time, so we ran it in Kaggle
+sessions of up to 12 hours. Kaggle stops a session after 12 hours, so split long lists into
+several calls. Because GPU computation is not bit-for-bit deterministic, rerun curves will not
+match ours exactly, but they should fall within the reported intervals.
 
 The exact batches as run, session by session, are in `HOW_TO_RUN.md` and `notes/run_notes.md`.
 
 ## Reproducing the figures and tables
 
-Every figure and table is generated from `results/raw/` by a script. Run from the repository root
-with the MyoSuite environment's Python (numpy, scipy and matplotlib are enough for the analysis):
+Every figure and table is generated from `results/raw/` by a script. Run from inside `kit/` with the
+MyoSuite environment's Python (`$PYTHON_DEV`, or any Python with numpy, scipy and matplotlib). The
+argument is the results folder: `results` for our runs, or `myresults` for your own. Running all
+the scripts on `results` reproduces every table in `tables/` exactly (checked from a fresh clone).
+Figs. 1 and 2 need a LaTeX installation with TikZ, pgfplots and txfonts.
 
 ```bash
 python scripts/analyze_repro.py results           # Fig. 3, reproduction tables
