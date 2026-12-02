@@ -24,29 +24,29 @@ TEX = r"""\documentclass[border=2pt]{standalone}
 \definecolor{bufF}{HTML}{E6D8F8}\definecolor{dynF}{HTML}{F7F8FE}
 \definecolor{grey}{HTML}{6F6E69}\definecolor{ink}{HTML}{111111}\definecolor{oursT}{HTML}{E5412D}
 \definecolor{drift}{HTML}{EB6834}\definecolor{sudden}{HTML}{C4489C}\definecolor{fixed}{HTML}{2A78D6}
-\begin{document}\footnotesize\color{ink}
+\begin{document}\small\color{ink}
 \begin{tikzpicture}[
   box/.style={draw=none, rounded corners=5pt, align=center, inner sep=4pt},
   arr/.style={-{Latex[length=4.2pt,width=3.6pt]}, line width=0.8pt, color=black},
-  lab/.style={font=\scriptsize\bfseries, align=center, text=black},
-  note/.style={font=\tiny, text=grey}]
+  lab/.style={font=\footnotesize\bfseries, align=center, text=black},
+  note/.style={font=\scriptsize, text=grey}]
 % ---------------------------------------------------------------- panel a
 \node[font=\bfseries\normalsize] at (-0.25,1.55) {a};
 \node[box, fill=agentF, minimum width=2.55cm, minimum height=1.35cm] (agent) at (1.25,0.55)
   {{\bfseries Agent (CrossQ)}\\[1pt] actor $\pi_\phi(a\mid s)$\\ critic $Q_\theta(s,a)$};
-\node[box, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.0)
-  {{\bfseries Fatigue schedule} {\scriptsize\bfseries\color{oursT}(ours)}\\ $\ell(t)$, \ $t$ = training step};
-\node[box, fill=dynF, minimum width=2.95cm] (dyn) at (6.45,-0.1)
+\node[box, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.15)
+  {{\bfseries Fatigue schedule} {\footnotesize\bfseries\color{oursT}(ours)}\\ $\ell(t)$, \ $t$ = training step};
+\node[box, fill=dynF, minimum width=2.95cm] (dyn) at (6.45,-0.25)
   {{\bfseries Hand Reach}, 39 muscles\\ activation $\le 1-\mathrm{MF}$};
 \coordinate (envtop) at ($(fat.north)+(0,0.36)$);
-\draw[arr] (fat) -- node[right, font=\tiny\bfseries, xshift=1pt] {MF $=\ell(t)$ at reset} (dyn);
+\draw[arr] (fat) -- node[right, font=\scriptsize\bfseries, xshift=1pt, align=left] {MF $=\ell(t)$\\at reset} (dyn);
 \begin{scope}[on background layer]
   \node[box, fill=envF, fit=(fat)(dyn)(envtop), inner xsep=5pt, inner ysep=5pt] (env) {};
-  \node[anchor=north west, font=\bfseries\scriptsize, inner sep=0pt] at ([xshift=5pt,yshift=-4pt]env.north west) {Environment};
+  \node[anchor=north west, font=\bfseries\footnotesize, inner sep=0pt] at ([xshift=5pt,yshift=-4pt]env.north west) {Environment};
 \end{scope}
 \node[box, fill=bufF, minimum width=2.55cm] (buf) at (3.85,-1.7)
   {{\bfseries Replay buffer}\\ 1M transitions};
-\draw[arr] ([yshift=5pt]agent.east) -- node[lab, above] {$a_t$, 39 activations} ([yshift=5pt]agent.east -| env.west);
+\draw[arr] ([yshift=5pt]agent.east) -- node[lab, above] {$a_t$, 39\\activations} ([yshift=5pt]agent.east -| env.west);
 \draw[arr] ([yshift=-9pt]agent.east -| env.west) -- node[lab, below] {$s_{t+1}$, $r_{t+1}$} ([yshift=-9pt]agent.east);
 \draw[arr] (env.south) |- node[lab, pos=0.25, right] {$(s_t, a_t, r_{t+1}, s_{t+1})$} (buf.east);
 \draw[arr] (buf.west) -| node[lab, pos=0.75, left] {uniform\\batch of 256} (agent.south);
@@ -59,24 +59,24 @@ TEX = r"""\documentclass[border=2pt]{standalone}
   tick style={line width=0.4pt, grey}, tick align=outside, major tick length=2pt,
   xtick={0,250,500}, xticklabels={0,250k,500k}, ytick={0,0.25,0.5},
   yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
-  ticklabel style={font=\tiny}, label style={font=\scriptsize},
+  ticklabel style={font=\scriptsize}, label style={font=\footnotesize},
   xlabel={training step}, xlabel style={yshift=3pt}, ylabel={fatigued fraction MF}, ylabel style={yshift=-4pt},
-  title style={font=\bfseries\scriptsize, at={(0,1)}, anchor=south west, yshift=-1pt},
+  title style={font=\bfseries\footnotesize, at={(0,1)}, anchor=south west, yshift=-1pt},
   every axis plot/.append style={line width=1.0pt}, samples=120, clip=false]
 \nextgroupplot[title=Drift]
   \addplot[fixed, line width=0.6pt, domain=0:500] {0.5};
   \addplot[drift, domain=0:500] {0.5*min(x/400,1)};
   \addplot[drift, dashed, dash pattern=on 2.4pt off 1.4pt, domain=1:500] {x<=400 ? x/1600 : 0.5-100/x};
-  \node[font=\tiny, anchor=south east, text=fixed] at (axis cs:500,0.505) {Fixed};
-  \node[font=\tiny, anchor=east, align=right] at (axis cs:215,0.33) {body $\ell(t)$};
-  \node[font=\tiny, anchor=west] at (axis cs:150,0.05) {training batch (buffer mean)};
-  \node[font=\tiny, anchor=south east, text=drift] at (axis cs:500,0.305) {0.30 at 500k};
+  \node[font=\scriptsize, anchor=south east, text=fixed] at (axis cs:500,0.505) {Fixed};
+  \node[font=\scriptsize, anchor=east, align=right] at (axis cs:215,0.33) {body $\ell(t)$};
+  \node[font=\scriptsize, anchor=south east] at (axis cs:500,0.02) {training batch};
+  \node[font=\scriptsize, anchor=south east, text=drift] at (axis cs:500,0.31) {0.30};
 \nextgroupplot[title=Sudden]
   \addplot[fixed, line width=0.6pt, domain=0:500] {0.5};
   \addplot[sudden] coordinates {(0,0) (250,0) (250,0.5) (500,0.5)};
   \addplot[sudden, dashed, dash pattern=on 2.4pt off 1.4pt, domain=250:500] {0.5*(x-250)/x};
   \addplot[sudden, dashed, dash pattern=on 2.4pt off 1.4pt] coordinates {(0,0.004) (250,0.004)};
-  \node[font=\tiny, anchor=south east, text=sudden] at (axis cs:500,0.26) {0.25 at 500k};
+  \node[font=\scriptsize, anchor=south east, text=sudden] at (axis cs:500,0.26) {0.25};
 \end{groupplot}
 \end{scope}
 \end{tikzpicture}
