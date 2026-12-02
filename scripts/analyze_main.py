@@ -272,7 +272,7 @@ offset = {"nofatigue": 0, "fixed": 0.006, "drift": 0, "sudden": -0.006}  # keep 
 for c, _, col in CONDS:
     ax.plot(t / 1000, sched[c] + offset[c], color=col, linewidth=1.8, label=LABEL[c],
             linestyle=(0, (4, 2)) if c == "sudden" else "-")
-ax.set_xlabel("Training steps (thousands)")
+ax.set_xlabel("Environment steps (thousands)")
 ax.set_ylabel("Fatigued fraction")
 ax.set_yticks([0, 0.25, 0.5])
 ax.set_ylim(-0.04, 0.6)
@@ -286,7 +286,7 @@ plt.close(fig)
 
 
 # ---------------------------------------------------------------- Figure: learning curves
-def band(algo, cond, smooth=3):
+def band(algo, cond, smooth=1):   # no smoothing: means at each evaluation, as measured
     ss = seeds(runs, algo, cond)
     if not ss:
         return None
@@ -324,21 +324,21 @@ def curves_figure(nrows, ncols, figsize, name):
             ax.axvline(xv, color=MUTED, linestyle=(0, (2, 2)), linewidth=0.8, zorder=1)
             ax.text(xv, 1.01, lab, transform=ax.get_xaxis_transform(), ha="center", va="bottom",
                     fontsize=6.2, color=MUTED, linespacing=0.95)
-        title = "CrossQ, 8 seeds per condition (Sudden 5)" if a == "crossq" else "SAC, 5 seeds per condition (Sudden not run)"
+        title = "CrossQ, n = 8 seeds per condition (Sudden n = 5)" if a == "crossq" else "SAC, n = 5 seeds per condition (Sudden not run)"
         ax.set_title(title, fontsize=8, pad=16)
         ax.set_ylabel("Evaluation return")
         ax.grid(axis="y", color=GRID, linewidth=0.6)
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
-    np.ravel(axes)[-1].set_xlabel("Training steps (thousands)")
+    np.ravel(axes)[-1].set_xlabel("Environment steps (thousands)")
     if ncols > 1:
-        np.ravel(axes)[0].set_xlabel("Training steps (thousands)")
+        np.ravel(axes)[0].set_xlabel("Environment steps (thousands)")
         np.ravel(axes)[1].set_ylabel("")
     h, l = np.ravel(axes)[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 1.09 if ncols > 1 else 1.075),
                ncol=4 if ncols > 1 else 2, frameon=False)
     fig.subplots_adjust(wspace=0.08, hspace=0.42)
-    for ext in ("png", "pdf"):
+    for ext in ("png", "pdf", "svg"):
         fig.savefig(f"figures/{name}.{ext}", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
@@ -421,7 +421,7 @@ for ext in ("png", "pdf"):
 plt.close(fig)
 
 # ---------------------------------------------------------------- Figure: penalty over training (paired, per evaluation)
-def paired_curve(a_cond, b_cond, smooth=3):
+def paired_curve(a_cond, b_cond, smooth=1):   # no smoothing
     ss = sorted(set(seeds(runs, "crossq", a_cond)) & set(seeds(runs, "crossq", b_cond)))
     L = min(min(len(runs[("crossq", c, s)]["r"]) for s in ss) for c in (a_cond, b_cond))
     D = np.array([np.convolve(runs[("crossq", a_cond, s)]["r"][:L] - runs[("crossq", b_cond, s)]["r"][:L],
@@ -457,7 +457,7 @@ for ax, cond, win, wlab, mark in ((axes[0], "drift", (400, 500), "H1 window", (4
     ax.grid(axis="y", color=GRID, linewidth=0.6)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-axes[1].set_xlabel("Training steps (thousands)")
+axes[1].set_xlabel("Environment steps (thousands)")
 fig.subplots_adjust(hspace=0.55)
 for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/penalty_time.{ext}", dpi=200, bbox_inches="tight")
@@ -474,17 +474,22 @@ for c in ("nofatigue", "fixed", "sudden"):
     B = np.random.default_rng(0).integers(0, len(SS), (2000, len(SS)))
     lo, hi = np.percentile(Y[B].mean(1), [2.5, 97.5], axis=0)
     ax.fill_between(t[m] / 1000, lo, hi, color=COLOR[c], alpha=0.15, linewidth=0)
-    ax.plot(t[m] / 1000, Y.mean(0), color=COLOR[c], linewidth=1.4, marker="o", markersize=2.2, label=LABEL[c])
+    ax.plot(t[m] / 1000, Y.mean(0), color=COLOR[c], linewidth=1.4, marker="o", markersize=2.2,
+            label=f"{LABEL[c]} (n = {len(SS)})")
+if "0" in random_ref:   # baseline, and an axis that reaches it, so gaps are judged against the full range
+    ax.axhline(random_ref["0"], color=MUTED, linestyle=(0, (3, 3)), linewidth=1)
+    ax.text(348, random_ref["0"] + 10, "random policy", color=MUTED, fontsize=6.5, ha="right")
+ax.set_ylim(-100, 700)
 ax.axvline(250, color=MUTED, linestyle=(0, (2, 2)), linewidth=0.8)
-ax.text(252, ax.get_ylim()[1], "sudden drop", ha="left", va="top", fontsize=6.5, color=MUTED)
-ax.set_xlabel("Training steps (thousands)")
+ax.text(252, 690, "sudden drop", ha="left", va="top", fontsize=6.5, color=MUTED)
+ax.set_xlabel("Environment steps (thousands)")
 ax.set_ylabel("Evaluation return")
 ax.set_xlim(195, 350)
 ax.grid(axis="y", color=GRID, linewidth=0.6)
 for side in ("top", "right"):
     ax.spines[side].set_visible(False)
 ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.2), ncol=3, frameon=False, fontsize=7, handlelength=1.4)
-for ext in ("png", "pdf"):
+for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/sudden_zoom.{ext}", dpi=200, bbox_inches="tight")
 plt.close(fig)
 

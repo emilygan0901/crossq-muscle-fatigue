@@ -160,25 +160,28 @@ print("\n".join(lines))
 
 # ---------------------------------------------------------------- figure (one column of the paper)
 LAB = {"fixed": "Fixed 0.5", "sudden": "Sudden at 250k"}
+_rf = os.path.join(ROOT, "random", "myoFatiHandReachRandomDrift-v0_fatigue0.npz")
+RANDOM = float(np.load(_rf)["returns"].mean()) if os.path.exists(_rf) else None
 fig, axes = plt.subplots(1, 2, figsize=(3.4, 1.85), sharey=True)
 for ax, buf, title in zip(axes, ("1M", "50k"), ("1M buffer (main runs)", "50k buffer")):
     for c in ("fixed", "sudden"):
         t = R(buf, c, SEEDS[0])["t"]
         y = np.array([R(buf, c, s)["r"] for s in SEEDS])
-        y = np.array([np.convolve(v, np.ones(3) / 3, "valid") for v in y])   # no edge artefacts
-        t = t[1:-1]
         b = np.random.default_rng(0).choice(len(SEEDS), (2000, len(SEEDS)))
         lo_, hi_ = np.percentile(y[b].mean(1), [2.5, 97.5], axis=0)
         ax.fill_between(t / 1e3, lo_, hi_, color=COLOR[c], alpha=0.18, lw=0)
-        ax.plot(t / 1e3, y.mean(0), color=COLOR[c], lw=1.2, label=LAB[c])
+        ax.plot(t / 1e3, y.mean(0), color=COLOR[c], lw=1.2, label=f"{LAB[c]} (n = {len(SEEDS)})")
     ax.axvspan(250, 350, color=GRID, alpha=0.6, lw=0, zorder=0)
+    if RANDOM is not None:
+        ax.axhline(RANDOM, color=MUTED, ls=(0, (3, 3)), lw=0.9)
+        ax.text(495, RANDOM + 12, "random policy", color=MUTED, fontsize=5.8, ha="right")
     ax.axvline(250, color=MUTED, lw=0.8, ls=(0, (2, 2)))
     ax.annotate("drop", (250, 1.0), xycoords=("data", "axes fraction"), xytext=(-2, 2),
                 textcoords="offset points", ha="right", va="bottom", fontsize=6, color=MUTED)
     ax.plot([250, 250], [1.0, 1.06], transform=ax.get_xaxis_transform(), color=MUTED, lw=0.8,
             ls=(0, (2, 2)), clip_on=False)
     ax.set_title(title, fontsize=7.5, pad=12)
-    ax.set_xlabel("Training steps (thousands)", fontsize=7)
+    ax.set_xlabel("Environment steps (thousands)", fontsize=7)
     ax.set_xticks([0, 250, 500])
     ax.set_ylim(-80, 650)
     ax.tick_params(labelsize=6.4, length=2, width=0.5)
