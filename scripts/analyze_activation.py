@@ -168,16 +168,24 @@ for path in runs:
     c, s_ = re.match(r".*sweep_handreach_crossq_(\w+?)_seed(\d+)_", run).groups()
     gpu_ret[(c, int(s_))] = np.load(os.path.join(run, "fatigue_sweep.npz"))["returns"].mean(1)
 fig, axes = plt.subplots(2, 2, figsize=(3.45, 3.3), sharex=True)
-panels = (("ret", "Return"), ("t_solve", "Steps to solve"), ("drive", "Commanded drive"),
-          ("activation", "Actual activation"))
+panels = (("ret", "Evaluation return"), ("t_solve", "Time to solve (s)"), ("drive", "Commanded drive (0–1)"),
+          ("activation", "Actual activation (0–1)"))
+YLIM = {"ret": (-80, 650), "t_solve": (0, 0.8), "drive": (0, 0.35), "activation": (0, 0.35)}   # whole range, from 0
+_rf = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "results", "random", "myoFatiHandReachRandomDrift-v0_fatigue0.npz")
+RANDOM = float(np.load(_rf)["returns"].mean()) if os.path.exists(_rf) else None
 for ax, (m, ylab), tag in zip(axes.flat, panels, "abcd"):
     for c, lab in conds:
         ss = sorted({k[1] for k in keys if k[0] == c})
         per = [gpu_ret[(c, s)] if m == "ret" else [np.nanmean(results[(c, s, l)][m]) for l in levels] for s in ss]
+        if m == "t_solve":
+            per = [np.asarray(y) * 0.02 for y in per]     # one step = 20 ms
         for y in per:
             ax.plot(levels, y, color=COL[c], lw=0.6, alpha=0.35)
-        ax.plot(levels, np.mean(per, 0), color=COL[c], lw=1.5, marker="o", ms=2.5, label=lab)
-    ax.axvline(0.5, color="#6b6a66", ls=(0, (2, 2)), lw=0.8)
+        ax.plot(levels, np.mean(per, 0), color=COL[c], lw=1.5, marker="o", ms=2.5, label=f"{lab} (n = {len(ss)})")
+    ax.axvline(0.5, color="#6b6a66", ls=(0, (2, 2)), lw=0.8, label="Fatigue level of Fixed training (0.5)")
+    if m == "ret" and RANDOM is not None:
+        ax.axhline(RANDOM, color="#555555", ls="--", lw=1.0, label=f"Random policy ({RANDOM:.0f})".replace("-", "\u2212"))
+    ax.set_ylim(*YLIM[m])
     ax.set_ylabel(ylab)
     ax.set_title(tag, loc="left", fontsize=9, fontweight="bold", pad=2)
     ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8])
@@ -187,8 +195,8 @@ for ax, (m, ylab), tag in zip(axes.flat, panels, "abcd"):
 for ax in axes[1]:
     ax.set_xlabel("Test fatigue level")
 h, lb = axes[0, 0].get_legend_handles_labels()
-fig.legend(h, lb, loc="upper center", bbox_to_anchor=(0.5, 1.05), ncol=1, frameon=False, fontsize=7)
+fig.legend(h, lb, loc="upper center", bbox_to_anchor=(0.5, 1.11), ncol=1, frameon=False, fontsize=7)
 fig.subplots_adjust(wspace=0.5, hspace=0.3)
 os.makedirs("figures", exist_ok=True)
-for ext in ("png", "pdf"):
+for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/policy_sweep.{ext}", dpi=200, bbox_inches="tight")

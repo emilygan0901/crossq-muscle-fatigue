@@ -348,11 +348,11 @@ def curves_figure(nrows, ncols, figsize, name):
             tt, m, lo, hi, n = b
             ns.append(f"{cl}: {n}")
             if lo is not None:
-                ax.fill_between(tt / 1000, lo, hi, color=col, alpha=0.18, linewidth=0)
+                ax.fill_between(tt / 1000, lo, hi, color=col, alpha=0.2, linewidth=0)
             ax.plot(tt / 1000, m, color=col, linewidth=1.6, label=cl)
         if "0" in random_ref:
-            ax.axhline(random_ref["0"], color=MUTED, linestyle=(0, (3, 3)), linewidth=1)
-            ax.text(495, random_ref["0"] + 10, "random policy", color=MUTED, fontsize=7, ha="right")
+            ax.axhline(random_ref["0"], color="#555555", linestyle="--", linewidth=1.0,
+                       label=f"Random policy ({random_ref['0']:.0f})".replace("-", "\u2212"))
         ax.axvspan(400, 500, color=GRID, alpha=0.6, linewidth=0, zorder=0)
         marks = ((250, "sudden\ndrop"), (400, "drift\nends")) if a == "crossq" else ((400, "drift\nends"),)
         for xv, lab in marks:
@@ -370,8 +370,8 @@ def curves_figure(nrows, ncols, figsize, name):
         np.ravel(axes)[0].set_xlabel("Environment steps (thousands)")
         np.ravel(axes)[1].set_ylabel("")
     h, l = np.ravel(axes)[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 1.09 if ncols > 1 else 1.075),
-               ncol=4 if ncols > 1 else 2, frameon=False)
+    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 1.09 if ncols > 1 else 1.1),
+               ncol=5 if ncols > 1 else 2, frameon=False, fontsize=7, handlelength=1.6, columnspacing=1.2)
     fig.subplots_adjust(wspace=0.08, hspace=0.42)
     for ext in ("png", "pdf", "svg"):
         fig.savefig(f"figures/{name}.{ext}", dpi=200, bbox_inches="tight")
@@ -475,7 +475,7 @@ for ax, cond, win, wlab, mark in ((axes[0], "drift", (400, 500), "H1 window", (4
                                   (axes[1], "sudden", (255, 350), "H4 window", (250, "sudden drop"))):
     tt, m, lo, hi, n = curves[cond]
     ax.axvspan(*win, color=GRID, alpha=0.6, linewidth=0, zorder=0)
-    ax.fill_between(tt, lo, hi, color=COLOR[cond], alpha=0.22, linewidth=0)
+    ax.fill_between(tt, lo, hi, color=COLOR[cond], alpha=0.2, linewidth=0)
     ax.plot(tt, m, color=COLOR[cond], linewidth=1.5)
     ax.axhline(0, color=INK, linewidth=0.7)
     ax.axvline(mark[0], color=MUTED, linestyle=(0, (2, 2)), linewidth=0.8)
@@ -509,12 +509,12 @@ for c in ("nofatigue", "fixed", "sudden"):
     Y = np.array([runs[("crossq", c, s)]["r"][m] for s in SS])
     B = np.random.default_rng(0).integers(0, len(SS), (2000, len(SS)))
     lo, hi = np.percentile(Y[B].mean(1), [2.5, 97.5], axis=0)
-    ax.fill_between(t[m] / 1000, lo, hi, color=COLOR[c], alpha=0.15, linewidth=0)
+    ax.fill_between(t[m] / 1000, lo, hi, color=COLOR[c], alpha=0.2, linewidth=0)
     ax.plot(t[m] / 1000, Y.mean(0), color=COLOR[c], linewidth=1.4, marker="o", markersize=2.2,
             label=f"{LABEL[c]} (n = {len(SS)})")
 if "0" in random_ref:   # baseline, and an axis that reaches it, so gaps are judged against the full range
-    ax.axhline(random_ref["0"], color=MUTED, linestyle=(0, (3, 3)), linewidth=1)
-    ax.text(348, random_ref["0"] + 10, "random policy", color=MUTED, fontsize=6.5, ha="right")
+    ax.axhline(random_ref["0"], color="#555555", linestyle="--", linewidth=1.0,
+               label=f"Random policy ({random_ref['0']:.0f})".replace("-", "\u2212"))
 ax.set_ylim(-100, 700)
 ax.axvline(250, color=MUTED, linestyle=(0, (2, 2)), linewidth=0.8)
 ax.text(252, 690, "sudden drop", ha="left", va="top", fontsize=6.5, color=MUTED)
@@ -524,7 +524,7 @@ ax.set_xlim(195, 350)
 ax.grid(axis="y", color=GRID, linewidth=0.6)
 for side in ("top", "right"):
     ax.spines[side].set_visible(False)
-ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.2), ncol=3, frameon=False, fontsize=7, handlelength=1.4)
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.24), ncol=2, frameon=False, fontsize=7, handlelength=1.6)
 for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/sudden_zoom.{ext}", dpi=200, bbox_inches="tight")
 plt.close(fig)

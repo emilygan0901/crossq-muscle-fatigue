@@ -121,11 +121,11 @@ def main():
         seeds, steps, _, smooth = data[a]
         x = steps / 1e6
         ax.fill_between(x, np.percentile(smooth, 15, axis=0), np.percentile(smooth, 85, axis=0),
-                        color=color, alpha=0.18, linewidth=0)
-        ax.plot(x, iqm(smooth, axis=0), color=color, linewidth=2, label=f"{label} ({len(seeds)} seeds)")
+                        color=color, alpha=0.2, linewidth=0)
+        ax.plot(x, iqm(smooth, axis=0), color=color, linewidth=2, label=f"{label} (n = {len(seeds)})")
         ax.annotate(label, (x[-1], iqm(smooth, axis=0)[-1]), xytext=(9, 0), textcoords="offset points",
                     va="center", color="#0b0b0b", fontsize=8)
-    ax.axhline(rnd_mean, color="#52514e", linestyle="--", linewidth=1, label="Random policy")
+    ax.axhline(rnd_mean, color="#555555", linestyle="--", linewidth=1, label=f"Random policy ({rnd_mean:.0f})")
     # approximate values read from the paper's Fig. 5 at 0.5M steps (hollow diamonds)
     for (a, label, color), v in zip(ALGOS, (6300, 4000) if ALGOS[0][0] == "crossq" else (4000, 6300)):
         ax.plot([0.5], [v], marker="D", markersize=5, markerfacecolor="white", markeredgecolor=color,
@@ -138,7 +138,7 @@ def main():
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, fontsize=7, handlelength=1.6, columnspacing=1.0)
     fig.tight_layout()
-    for ext in ("pdf", "png"):
+    for ext in ("pdf", "png", "svg"):
         fig.savefig(os.path.join(FIG_DIR, f"repro_walker2d.{ext}"), dpi=300, bbox_inches="tight")
     print(open(os.path.join(TAB_DIR, "repro_walker2d.md")).read())
 
