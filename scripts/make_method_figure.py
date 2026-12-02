@@ -20,34 +20,32 @@ TEX = r"""\documentclass[border=2pt]{standalone}
 \usepackage{tikz,pgfplots}\pgfplotsset{compat=1.17}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
 \usepgfplotslibrary{groupplots}
-\definecolor{agent}{HTML}{178F65}\definecolor{agentF}{HTML}{EAF6F0}
-\definecolor{env}{HTML}{2A6FBF}\definecolor{envF}{HTML}{EEF3FA}
-\definecolor{ours}{HTML}{E0602A}\definecolor{oursF}{HTML}{FDEEE5}
-\definecolor{grey}{HTML}{6F6E69}\definecolor{greyF}{HTML}{F2F1EE}\definecolor{ink}{HTML}{222222}
-\definecolor{drift}{HTML}{EB6834}\definecolor{sudden}{HTML}{EDA100}\definecolor{fixed}{HTML}{2A78D6}
+\definecolor{agentF}{HTML}{D3F1E6}\definecolor{envF}{HTML}{DDE3FB}\definecolor{oursF}{HTML}{FBD3C9}
+\definecolor{bufF}{HTML}{E6D8F8}\definecolor{dynF}{HTML}{F7F8FE}
+\definecolor{grey}{HTML}{6F6E69}\definecolor{ink}{HTML}{111111}\definecolor{oursT}{HTML}{E5412D}
+\definecolor{drift}{HTML}{EB6834}\definecolor{sudden}{HTML}{C4489C}\definecolor{fixed}{HTML}{2A78D6}
 \begin{document}\footnotesize\color{ink}
 \begin{tikzpicture}[
-  box/.style={draw, rounded corners=3pt, line width=0.6pt, align=center, inner sep=3pt},
-  arr/.style={-{Latex[length=3.2pt,width=2.6pt]}, line width=0.55pt, color=grey},
-  lab/.style={font=\scriptsize, align=center, text=ink},
+  box/.style={draw=none, rounded corners=5pt, align=center, inner sep=4pt},
+  arr/.style={-{Latex[length=4.2pt,width=3.6pt]}, line width=0.8pt, color=black},
+  lab/.style={font=\scriptsize\bfseries, align=center, text=black},
   note/.style={font=\tiny, text=grey}]
 % ---------------------------------------------------------------- panel a
 \node[font=\bfseries\normalsize] at (-0.25,1.55) {a};
-\node[box, draw=agent, fill=agentF, minimum width=2.55cm, minimum height=1.35cm] (agent) at (1.25,0.55)
-  {{\bfseries\color{agent}Agent (CrossQ)}\\[1pt] actor $\pi_\phi(a\mid s)$\\ critic $Q_\theta(s,a)$};
-\node[box, draw=ours, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.0)
-  {{\bfseries\color{ours}Fatigue schedule}\\ $\ell(t)$, \ $t$ = training step};
-\node[box, draw=env, fill=white, minimum width=2.95cm] (dyn) at (6.45,-0.1)
-  {{\bfseries\color{env}Hand Reach}, 39 muscles\\ activation $\le 1-\mathrm{MF}$};
+\node[box, fill=agentF, minimum width=2.55cm, minimum height=1.35cm] (agent) at (1.25,0.55)
+  {{\bfseries Agent (CrossQ)}\\[1pt] actor $\pi_\phi(a\mid s)$\\ critic $Q_\theta(s,a)$};
+\node[box, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.0)
+  {{\bfseries Fatigue schedule} {\scriptsize\bfseries\color{oursT}(ours)}\\ $\ell(t)$, \ $t$ = training step};
+\node[box, fill=dynF, minimum width=2.95cm] (dyn) at (6.45,-0.1)
+  {{\bfseries Hand Reach}, 39 muscles\\ activation $\le 1-\mathrm{MF}$};
 \coordinate (envtop) at ($(fat.north)+(0,0.36)$);
-\draw[-{Latex[length=3.2pt,width=2.6pt]}, line width=0.7pt, ours] (fat) -- node[right, font=\tiny, text=ours, xshift=1pt] {MF $=\ell(t)$ at reset} (dyn);
+\draw[arr] (fat) -- node[right, font=\tiny\bfseries, xshift=1pt] {MF $=\ell(t)$ at reset} (dyn);
 \begin{scope}[on background layer]
-  \node[box, draw=env, fill=envF, fit=(fat)(dyn)(envtop), inner xsep=5pt, inner ysep=5pt,
-        ] (env) {};
-  \node[anchor=north west, font=\bfseries\scriptsize, text=env, inner sep=0pt] at ([xshift=4pt,yshift=-3pt]env.north west) {Environment};
+  \node[box, fill=envF, fit=(fat)(dyn)(envtop), inner xsep=5pt, inner ysep=5pt] (env) {};
+  \node[anchor=north west, font=\bfseries\scriptsize, inner sep=0pt] at ([xshift=5pt,yshift=-4pt]env.north west) {Environment};
 \end{scope}
-\node[box, draw=grey, fill=greyF, minimum width=2.55cm] (buf) at (3.85,-1.7)
-  {{\bfseries\color{grey}Replay buffer}\\ 1M transitions};
+\node[box, fill=bufF, minimum width=2.55cm] (buf) at (3.85,-1.7)
+  {{\bfseries Replay buffer}\\ 1M transitions};
 \draw[arr] ([yshift=5pt]agent.east) -- node[lab, above] {$a_t$, 39 activations} ([yshift=5pt]agent.east -| env.west);
 \draw[arr] ([yshift=-9pt]agent.east -| env.west) -- node[lab, below] {$s_{t+1}$, $r_{t+1}$} ([yshift=-9pt]agent.east);
 \draw[arr] (env.south) |- node[lab, pos=0.25, right] {$(s_t, a_t, r_{t+1}, s_{t+1})$} (buf.east);
@@ -78,7 +76,7 @@ TEX = r"""\documentclass[border=2pt]{standalone}
   \addplot[sudden] coordinates {(0,0) (250,0) (250,0.5) (500,0.5)};
   \addplot[sudden, dashed, dash pattern=on 2.4pt off 1.4pt, domain=250:500] {0.5*(x-250)/x};
   \addplot[sudden, dashed, dash pattern=on 2.4pt off 1.4pt] coordinates {(0,0.004) (250,0.004)};
-  \node[font=\tiny, anchor=south east, text=sudden!80!black] at (axis cs:500,0.26) {0.25 at 500k};
+  \node[font=\tiny, anchor=south east, text=sudden] at (axis cs:500,0.26) {0.25 at 500k};
 \end{groupplot}
 \end{scope}
 \end{tikzpicture}
