@@ -390,8 +390,8 @@ CCOL = {c: col for c, _, col in CONDS}
 CNAME = {"nofatigue": "No fatigue", "fixed": "Fixed", "drift": "Drift", "sudden": "Sudden"}
 PANELS = [("Cost of fatigue", "nofatigue", "fixed", FINAL), ("Drift penalty (H1)", "fixed", "drift", FINAL),
           ("Sudden penalty (H4)", "fixed", "sudden", SUDDEN)]
-fig = plt.figure(figsize=(3.4, 3.05))
-gs = fig.add_gridspec(2, 3, height_ratios=[1.15, 1], hspace=0.62, wspace=0.12, left=0.15, right=0.99, top=0.9, bottom=0.08)
+fig = plt.figure(figsize=(3.4, 3.9))
+gs = fig.add_gridspec(2, 3, height_ratios=[1.15, 1], hspace=1.05, wspace=0.12, left=0.15, right=0.99, top=0.92, bottom=0.17)
 top = [fig.add_subplot(gs[0, k]) for k in range(3)]
 bot = [fig.add_subplot(gs[1, k]) for k in range(3)]
 for k, (title, ca, cb, win) in enumerate(PANELS):
@@ -434,8 +434,6 @@ for k, (title, ca, cb, win) in enumerate(PANELS):
     ax.set_xlim(-0.5, 0.6)
     ax.set_xticks([])
     ax.set_ylim(-200, 260)
-    if k == 0:
-        ax.text(-0.42, -m_ + 8, "\u00b1 MDE", fontsize=5.8, color=MUTED, ha="left", va="bottom")
     ax.grid(axis="y", color=GRID, lw=0.5)
 for row in (top, bot):
     for j, ax in enumerate(row):
@@ -451,7 +449,23 @@ for ax in bot:
 top[0].set_ylabel("Evaluation return", fontsize=7)
 bot[0].set_ylabel("Paired difference\n(positive = cost)", fontsize=7, linespacing=1.1)
 fig.text(0.01, 0.985, "a", fontsize=9, weight="bold", va="top")
-fig.text(0.01, 0.43, "b", fontsize=9, weight="bold", va="top")
+fig.text(0.01, 0.47, "b", fontsize=9, weight="bold", va="top")
+from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
+dot = lambda c, lab: Line2D([], [], ls="none", marker="o", ms=3.6, mfc=c, mec="none", label=lab)  # noqa: E731
+leg_a = [dot(CCOL[c], CNAME[c]) for c in ("nofatigue", "fixed", "drift", "sudden")] + [
+    Line2D([], [], color=MUTED, lw=1.8, label="Mean (bar)"),
+    Line2D([], [], color=INK, lw=0.9, ls=(0, (1.2, 1)), label="Median"),
+    Line2D([], [], color="#b9b8b3", lw=0.8, label="Same seed")]
+top[1].legend(handles=leg_a, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=4, frameon=False, fontsize=6,
+              handlelength=1.4, columnspacing=0.9, handletextpad=0.4, borderaxespad=0)
+leg_b = [Line2D([], [], ls="none", marker="o", ms=4.2, mfc=INK, mec="white", mew=0.6, label="Mean difference"),
+         Line2D([], [], color=INK, lw=2.2, label="95% bootstrap CI"),
+         Line2D([], [], color=INK, lw=0.6, marker="_", ms=5, label="95% t-interval"),
+         Patch(fc="#c4c3bd", ec="none", label="Bootstrap distribution"),
+         Patch(fc="#f3f2ee", ec="#c4c3bd", lw=0.4, label="\u00b1 MDE (80% power)")]
+bot[1].legend(handles=leg_b, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=3, frameon=False, fontsize=6,
+              handlelength=1.4, columnspacing=0.9, handletextpad=0.4, borderaxespad=0)
 for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/main_differences.{ext}", dpi=300, bbox_inches="tight")
 plt.close(fig)
