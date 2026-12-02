@@ -290,9 +290,9 @@ python scripts/analyze_bridge.py results          # bridge runs vs reproduction
 python scripts/analyze_sudden_windows.py results  # paired CIs around the sudden drop
 python scripts/analyze_variation.py results       # run-to-run variation of identical runs
 python scripts/analyze_sweep.py results           # Amendment 4 sweep tables
-python scripts/analyze_buffer.py results          # Fig. 9, Amendment 5 table (needs the main runs too)
+python scripts/analyze_buffer.py results          # Fig. 7, Amendment 5 table (needs the main runs too)
 python scripts/analyze_values.py results          # value estimates vs true returns, Amendment 6 (after Batch 11)
-CODE_DIR=/path/to/CrossQ-dev python scripts/analyze_activation.py results   # Fig. 8 b-d, muscle use of the saved policies (CPU, ~6 min)
+CODE_DIR=/path/to/CrossQ-dev python scripts/analyze_activation.py results   # Section V-G (supplementary figure), muscle use of the saved policies (CPU, ~6 min)
 python scripts/make_method_figure.py              # Fig. 1 (TikZ/pgfplots; needs pdflatex, pdftoppm, pdftocairo)
 python scripts/make_critic_figure.py              # Fig. 2 (LaTeX; needs pdflatex, pdftoppm, pdftocairo)
 PYTHONPATH=src python tests/test_fatigue_drift.py # unit tests of the fatigue schedule (MyoSuite env)
@@ -305,12 +305,12 @@ python scripts/check_activation_saturation.py     # MyoSuite env
 | Fig. 1, method (a loop and environment, b buffer lag) | `figures/method_figure.*` | `make_method_figure.py` (panel b is computed from the schedules, not from runs) |
 | Fig. 2, SAC and CrossQ critic updates | `figures/critic_update.*` | `make_critic_figure.py` (equations, no data) |
 | Fig. 3, Walker2d reproduction | `figures/repro_walker2d.*`, `tables/repro_walker2d.md` | `analyze_repro.py` |
-| Fig. 4, learning curves | `figures/main_curves_column.*` | `analyze_main.py` |
+| Fig. 4, learning curves (CrossQ; both algorithms in `figures/main_curves.*`) | `figures/main_curves_column.*` | `analyze_main.py` |
 | Fig. 5, pre-registered comparisons (paired estimation plot) | `figures/main_differences.*` | `analyze_main.py` |
 | Fig. 6, penalty over training | `figures/penalty_time.*` | `analyze_main.py` |
-| Fig. 7, around the sudden drop | `figures/sudden_zoom.*`, `tables/sudden_crossq.md`, `tables/sudden_windows.md` | `analyze_main.py`, `analyze_sudden_windows.py` |
-| Fig. 8, final policies across fatigue levels | `figures/policy_sweep.*`, `tables/sweep_crossq.md`, `tables/activation_crossq.md` | `analyze_sweep.py`, `analyze_activation.py` (CPU replay of the saved policies) |
-| Fig. 9, smaller replay buffer (Amendment 5) | `figures/buffer_curves.*`, `tables/buffer_test.md` | `analyze_buffer.py` |
+| Supplementary (Section V-E), around the sudden drop | `figures/sudden_zoom.*`, `tables/sudden_crossq.md`, `tables/sudden_windows.md` | `analyze_main.py`, `analyze_sudden_windows.py` |
+| Supplementary (Section V-G), final policies across fatigue levels | `figures/policy_sweep.*`, `tables/sweep_crossq.md`, `tables/activation_crossq.md` | `analyze_sweep.py`, `analyze_activation.py` (CPU replay of the saved policies) |
+| Fig. 7, smaller replay buffer (Amendment 5) | `figures/buffer_curves.*`, `tables/buffer_test.md` | `analyze_buffer.py` |
 | Table I, related work | (from the literature) | |
 | Table II, three distribution shifts | (conceptual, no data) | |
 | Table III, inherited vs own work | this README, `patches/` | |
