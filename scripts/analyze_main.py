@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "results"
 ALGOS = [("crossq", "CrossQ"), ("sac", "SAC")]
 CONDS = [("nofatigue", "No fatigue", "#1baf7a"), ("fixed", "Fixed 0.5", "#2a78d6"),
-         ("drift", "Drift 0 to 0.5", "#eb6834"), ("sudden", "Sudden at 250k", "#eda100")]
+         ("drift", "Drift 0 to 0.5", "#eb6834"), ("sudden", "Sudden at 250k", "#c4489c")]   # palette passes all-pairs CVD and normal-vision checks
 LABEL = {c: l for c, l, _ in CONDS}
 COLOR = {c: k for c, _, k in CONDS}
 FINAL, SUDDEN = (400_000, 500_000), (250_000, 350_000)
@@ -75,6 +75,30 @@ def iqm(x):
     return x[k:len(x) - k].mean() if len(x) >= 4 else x.mean()
 
 
+def boot_ci_stat(x, stat, n=10_000):
+    """95% percentile bootstrap CI of any statistic over seeds (same resampling and RNG seed as boot_ci)."""
+    x = np.asarray(x, float)
+    if len(x) < 3:
+        return np.nan, np.nan
+    b = np.random.default_rng(0).choice(x, (n, len(x)))
+    return tuple(np.percentile([stat(r) for r in b], [2.5, 97.5]))
+
+
+def prob_better(a, b):
+    """Probability of improvement (Agarwal et al., 2021): the chance that a run of a scores higher than a
+    run of b, comparing every run of a with every run of b, a tie counting a half."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    return float(((a[:, None] > b[None, :]).sum() + 0.5 * (a[:, None] == b[None, :]).sum()) / (len(a) * len(b)))
+
+
+def poi_ci(a, b, n=10_000):
+    """Probability of improvement and its 95% bootstrap CI (runs of each side resampled with replacement)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    rng = np.random.default_rng(0)
+    bs = [prob_better(rng.choice(a, len(a)), rng.choice(b, len(b))) for _ in range(n)]
+    return prob_better(a, b), float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))
+
+
 def t_ci(x):
     x = np.asarray(x, float)
     if len(x) < 3:
@@ -112,8 +136,8 @@ def fmt(m, ci, nd=0):
 
 
 # ---------------------------------------------------------------- Table 1: results
-rows, md = [], ["| Algorithm | Condition | Seeds | Final return | IQM | Solved fraction | AUC (mean return 0-500k) |",
-                "|---|---|---|---|---|---|---|"]
+rows, md = [], ["| Algorithm | Condition | Seeds | Final return | SD | IQM | Worst seed | Best seed | Solved fraction | AUC (mean return 0-500k) |",
+                "|---|---|---|---|---|---|---|---|---|---|"]
 for a, al in ALGOS:
     for c, cl, _ in CONDS:
         ss = seeds(runs, a, c)
@@ -124,14 +148,19 @@ for a, al in ALGOS:
         auc = [runs[(a, c, s)]["r"].mean() for s in ss]
         rows.append(dict(algorithm=al, condition=cl, n=len(ss), seeds=" ".join(map(str, ss)),
                          final_mean=np.mean(fin), final_lo=boot_ci(fin)[0], final_hi=boot_ci(fin)[1],
-                         final_iqm=iqm(fin), solved_mean=np.mean(sol), solved_lo=boot_ci(sol)[0],
+                         final_sd=np.std(fin, ddof=1), final_iqm=iqm(fin), final_iqm_lo=boot_ci_stat(fin, iqm)[0],
+                         final_iqm_hi=boot_ci_stat(fin, iqm)[1], final_worst=min(fin), final_best=max(fin),
+                         solved_mean=np.mean(sol), solved_lo=boot_ci(sol)[0],
                          solved_hi=boot_ci(sol)[1], auc_mean=np.mean(auc), auc_lo=boot_ci(auc)[0],
                          auc_hi=boot_ci(auc)[1]))
-        md.append(f"| {al} | {cl} | {len(ss)} | {fmt(np.mean(fin), boot_ci(fin))} | {iqm(fin):.0f} | "
+        md.append(f"| {al} | {cl} | {len(ss)} | {fmt(np.mean(fin), boot_ci(fin))} | {np.std(fin, ddof=1):.0f} | "
+                  f"{fmt(iqm(fin), boot_ci_stat(fin, iqm))} | {min(fin):.0f} | {max(fin):.0f} | "
                   f"{fmt(np.mean(sol), boot_ci(sol), 2)} | {fmt(np.mean(auc), boot_ci(auc))} |")
 md.append("\nMean [95% bootstrap CI over seeds]; no CI with fewer than 3 seeds. Final = 20 evaluations "
-          "(200 episodes) after 400k steps. Solved = MyoSuite 'solved' at episode end. IQM over seeds "
-          "(equals the mean below 4 seeds).")
+          "(200 episodes) after 400k steps. SD = standard deviation over seeds. IQM = interquartile mean over seeds "
+          "(equals the mean below 4 seeds), with its 95% bootstrap CI. Worst and best seed = lowest and highest "
+          "final return of a single seed. Solved = fraction of evaluation episodes that MyoSuite marks 'solved' "
+          "at the end. AUC = mean return over all evaluations, 0-500k.")
 if random_ref:
     md.append("Random policy: " + ", ".join(f"{v:.1f} at fatigue {k}" for k, v in random_ref.items()) + ".")
 open("tables/main_results.md", "w").write("\n".join(md) + "\n")
@@ -162,8 +191,8 @@ CONTRASTS = [  # (id, label, algo, a, b, window)
     ("H2 part", "Drift penalty (Fixed - Drift)", "sac", "fixed", "drift", FINAL),
     ("H5 part", "Sudden penalty (Fixed - Sudden, 255k-350k)", "sac", "fixed", "sudden", SUDDEN),
 ]
-hyp = ["| Test | Algorithm | Comparison | Seeds | Mean difference [95% bootstrap CI] | 95% t-interval | MDE | Verdict |",
-       "|---|---|---|---|---|---|---|---|"]
+hyp = ["| Test | Algorithm | Comparison | Seeds | Mean difference [95% bootstrap CI] | 95% t-interval | MDE | P(first > second) [95% CI] | Verdict |",
+       "|---|---|---|---|---|---|---|---|---|"]
 diffs = {}
 for hid, lab, algo, ca, cb, win in CONTRASTS:
     ss, d = paired(algo, ca, cb, win)
@@ -175,7 +204,11 @@ for hid, lab, algo, ca, cb, win in CONTRASTS:
     v = "check (not a hypothesis)" if hid == "Check" else (NOT_TESTABLE if algo == "sac" else verdict(ci, len(d)))
     tc = t_ci(d)
     tci = "-" if np.isnan(tc[0]) else f"[{tc[0]:.1f}, {tc[1]:.1f}]"
-    hyp.append(f"| {hid} | {dict(ALGOS)[algo]} | {lab} | {len(d)} | {fmt(d.mean(), ci, 1)} | {tci} | {md_} | {v} |")
+    A_ = [window(runs[(algo, ca, s)], win) for s in ss]
+    B_ = [window(runs[(algo, cb, s)], win) for s in ss]
+    p_, plo, phi = poi_ci(A_, B_)
+    hyp.append(f"| {hid} | {dict(ALGOS)[algo]} | {lab} | {len(d)} | {fmt(d.mean(), ci, 1)} | {tci} | {md_} | "
+               f"{p_:.2f} [{plo:.2f}, {phi:.2f}] | {v} |")
 for hid, lab, ca, cb, win in [("H2", "Drift penalty, CrossQ minus SAC", "fixed", "drift", FINAL),
                               ("H5", "Sudden penalty, CrossQ minus SAC", "fixed", "sudden", SUDDEN)]:
     s1, d1 = paired("crossq", ca, cb, win)
@@ -188,12 +221,14 @@ for hid, lab, ca, cb, win in [("H2", "Drift penalty, CrossQ minus SAC", "fixed",
     md_ = f"{mde(did):.0f}" if len(did) >= 3 else "-"
     tc = t_ci(did)
     tci = "-" if np.isnan(tc[0]) else f"[{tc[0]:.1f}, {tc[1]:.1f}]"
-    hyp.append(f"| {hid} | both | {lab} | {len(did)} | {fmt(did.mean(), ci, 1)} | {tci} | {md_} | {NOT_TESTABLE} |")
+    hyp.append(f"| {hid} | both | {lab} | {len(did)} | {fmt(did.mean(), ci, 1)} | {tci} | {md_} | - | {NOT_TESTABLE} |")
 hyp.append("\nH3, H6 and H7 (role of batch normalisation) were not testable: neither variant without batch "
            "normalisation learned the task (LayerNorm pilot; no-BN pilot, Amendment 3).")
 hyp.append("\nPositive = the second condition scores lower (a penalty). Verdict rule (pre-registered): "
            "supported if the 95% CI is entirely above 0, contradicted if entirely below 0. MDE = minimum "
-           "detectable effect (80% power, paired t-test, alpha 0.05).")
+           "detectable effect (80% power, paired t-test, alpha 0.05). P(first > second) = probability of improvement "
+           "(Agarwal et al., 2021): the chance that a run of the first condition scores higher than a run of the "
+           "second, over all pairs of runs of the same seeds, with ties counting a half. 0.5 = no difference.")
 open("tables/hypotheses.md", "w").write("\n".join(hyp) + "\n")
 
 
@@ -371,6 +406,7 @@ for k, (title, ca, cb, win) in enumerate(PANELS):
     ax.scatter(np.ones(len(Bv)), Bv, s=10, color=CCOL[cb], zorder=2, linewidths=0)
     for x, v, c in ((0, A, ca), (1, Bv, cb)):
         ax.plot([x - 0.22, x + 0.22], [v.mean(), v.mean()], color=CCOL[c], lw=1.8, zorder=3, solid_capstyle="butt")
+        ax.plot([x - 0.13, x + 0.13], [np.median(v), np.median(v)], color=INK, lw=0.9, ls=(0, (1.2, 1)), zorder=4)  # median
     ax.set_xlim(-0.45, 1.45)
     ax.set_xticks([0, 1])
     ax.set_xticklabels([CNAME[ca], CNAME[cb]], fontsize=6.6)
@@ -416,7 +452,7 @@ top[0].set_ylabel("Evaluation return", fontsize=7)
 bot[0].set_ylabel("Paired difference\n(positive = cost)", fontsize=7, linespacing=1.1)
 fig.text(0.01, 0.985, "a", fontsize=9, weight="bold", va="top")
 fig.text(0.01, 0.43, "b", fontsize=9, weight="bold", va="top")
-for ext in ("png", "pdf"):
+for ext in ("png", "pdf", "svg"):
     fig.savefig(f"figures/main_differences.{ext}", dpi=300, bbox_inches="tight")
 plt.close(fig)
 

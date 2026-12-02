@@ -1,5 +1,5 @@
 diff --git a/train.py b/train.py
-index 789a9ab..0144c39 100644
+index 789a9ab..976ec64 100644
 --- a/train.py
 +++ b/train.py
 @@ -22,6 +22,7 @@ from sbx.sac.actor_critic_evaluation_callback import CriticBiasCallback, EvalCal
@@ -30,9 +30,14 @@ index 789a9ab..0144c39 100644
      )
  
      # Callback that evaluates q bias according to the REDQ paper.
-@@ -234,3 +237,8 @@ with wandb.init(
+@@ -233,4 +236,13 @@ with wandb.init(
+         [eval_callback, q_bias_callback, WandbCallback(verbose=0,)] if args.eval_qbias else 
          [eval_callback, WandbCallback(verbose=0,)]
      )
++    # coursework (Amendment 6): optionally compare the critic's estimates with true returns (kit/src/value_estimates.py)
++    if os.environ.get("VALUE_EVAL"):
++        import value_estimates
++        callback_list.callbacks.append(value_estimates.make_callback(args.env, seed))
      model.learn(total_timesteps=total_timesteps, progress_bar=True, callback=callback_list)
 +
 +    # coursework (Amendment 4): optionally evaluate the final policy at fixed fatigue levels (kit/src/fatigue_sweep.py)

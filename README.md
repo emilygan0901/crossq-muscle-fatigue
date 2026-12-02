@@ -47,7 +47,7 @@ gap by 120 points [58, 194] with 50k against 8 [-49, 67] with 1M (`tables/buffer
 | Part | Origin | Where |
 |---|---|---|
 | CrossQ and SAC implementations, training loop | Authors' code, cloned at the commit above, not copied here | `train.py` and `sbx/` of the CrossQ repository |
-| Edits to the authors' `train.py` | **Ours**, four edits: import the fatigue wrapper, read the number of evaluation episodes from a variable (10 instead of 1), optionally test the final policy at fixed fatigue levels (Amendment 4), and read the replay-buffer size from a variable (`BUFFER_SIZE`, default 1M as in the original, Amendment 5). Nothing else in the authors' code is changed | `patches/crossq_coursework.patch` |
+| Edits to the authors' `train.py` | **Ours**, five edits: import the fatigue wrapper, read the number of evaluation episodes from a variable (10 instead of 1), optionally test the final policy at fixed fatigue levels (Amendment 4), read the replay-buffer size from a variable (`BUFFER_SIZE`, default 1M as in the original, Amendment 5), and optionally add our value-estimate check (`VALUE_EVAL`, Amendment 6, `src/value_estimates.py`). Nothing else in the authors' code is changed | `patches/crossq_coursework.patch` |
 | Hand Reach task and MyoSuite's fatigue model | MyoSuite | installed package |
 | Fatigue schedule over training | **Ours** | `src/fatigue_drift.py` |
 | Final-policy fatigue sweep | **Ours** | `src/fatigue_sweep.py` |
@@ -59,10 +59,10 @@ gap by 120 points [58, 194] with 50k against 8 [-49, 67] with 1M (`tables/buffer
 ```
 README.md                   this file
 HOW_TO_RUN.md               detailed run instructions and the content of each run folder
-HYPOTHESIS.md               pre-registered hypotheses, metrics, decision rules, Amendments 1-5, batch table
+HYPOTHESIS.md               pre-registered hypotheses, metrics, decision rules, Amendments 1-6, batch table
 THIRD_PARTY_LICENCES.md     licences of CrossQ, MyoSuite and other packages
 environment/                exact package versions of both environments, Kaggle setup script
-patches/                    our four edits to the authors' train.py
+patches/                    our five edits to the authors' train.py
 src/                        fatigue schedule wrapper, final-policy sweep
 configs/repro/              Walker2d reproduction (authors' code, unmodified)
 configs/pilot/              single-seed pilots (Hand Reach design pilot, LayerNorm, no batch norm)
@@ -70,6 +70,7 @@ configs/main/               main experiment (CrossQ and SAC x No fatigue, Fixed,
 configs/bridge/             Walker2d reproduction settings in the MyoSuite software setup
 configs/sweep/              Amendment 4: final-policy sweep over fatigue levels
 configs/buffer/             Amendment 5: Fixed and Sudden with a 50k replay buffer
+configs/value/              Amendment 6: Fixed, Sudden and Drift with the value-estimate check
 scripts/                    run_experiment.sh, run_batch.sh, analysis and figure scripts
 tests/                      unit tests of the fatigue schedule (12 checks)
 results/raw/                one folder per run (78 runs), the raw data behind every number
@@ -203,6 +204,7 @@ analyse `myresults` instead of `results` (next section).
 | Bridge (Walker2d in the MyoSuite setup) | `configs/bridge/walker2d_{crossq,sac}.cfg` | 1 | 2 | 2.7 |
 | Amendment 4 sweep | `configs/sweep/handreach_crossq_{nofatigue,fixed}_sweep.cfg` | 11-13 | 6 | 13.7 |
 | Amendment 5 buffer test | `configs/buffer/handreach_crossq_{fixed,sudden}_buf50k.cfg` | 11-15 | 10 | 22.5 |
+| Amendment 6 value estimates (Batch 11, to run) | `configs/value/handreach_crossq_{fixed,sudden,drift}_value.cfg` | 11-13 | 9 | about 25 (estimate) |
 
 Total: 78 runs, 157.5 GPU-hours (per-group times in `tables/settings_compute.md`). A main-experiment
 CrossQ Hand Reach run takes 127-160 min on one T4 (the single-seed pilots up to 171 min), a SAC run
@@ -252,6 +254,10 @@ CONFIGS="configs/sweep/handreach_crossq_nofatigue_sweep.cfg configs/sweep/handre
 PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13)
 CONFIGS="configs/buffer/handreach_crossq_fixed_buf50k.cfg configs/buffer/handreach_crossq_sudden_buf50k.cfg"
 PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13 14 15)
+
+# Amendment 6: critic's value estimates against true returns
+CONFIGS="configs/value/handreach_crossq_fixed_value.cfg configs/value/handreach_crossq_sudden_value.cfg configs/value/handreach_crossq_drift_value.cfg"
+PER_GPU=1 scripts/run_batch.sh $(seeds 11 12 13)
 ```
 
 The pilots and bridge runs use `configs/pilot/` and `configs/bridge/` with seed 1 in the same way.
@@ -285,6 +291,7 @@ python scripts/analyze_sudden_windows.py results  # paired CIs around the sudden
 python scripts/analyze_variation.py results       # run-to-run variation of identical runs
 python scripts/analyze_sweep.py results           # Amendment 4 sweep tables
 python scripts/analyze_buffer.py results          # Fig. 9, Amendment 5 table (needs the main runs too)
+python scripts/analyze_values.py results          # value estimates vs true returns, Amendment 6 (after Batch 11)
 CODE_DIR=/path/to/CrossQ-dev python scripts/analyze_activation.py results   # Fig. 8 b-d, muscle use of the saved policies (CPU, ~6 min)
 python scripts/make_method_figure.py              # Fig. 1 (TikZ/pgfplots; needs pdflatex, pdftoppm, pdftocairo)
 python scripts/make_critic_figure.py              # Fig. 2 (LaTeX; needs pdflatex, pdftoppm, pdftocairo)
@@ -330,6 +337,8 @@ Other figures in `figures/` are earlier or alternative versions not used in the 
 | Bridge runs (5312, 3828) | `tables/bridge_walker2d.md` |
 | Elbow-task ceiling | `results/pilot_elbow/README.md` |
 | 78 runs, 157.5 GPU-hours | `tables/settings_compute.md` |
+| Probability of improvement, 0.91 / 0.39 / 0.76 (Table VI) | `tables/hypotheses.md` |
+| Table V: IQM with CI, worst and best seed | `tables/main_results.md`, `.csv` |
 | Amendment 5: 2% vs 36% solved, -100.0, 188-point pre-drop gap, 120 vs 8 gap added, 111 [30, 212] | `tables/buffer_test.md` |
 | Commanded drive, activation, muscles at capacity, final distance and steps to solve of the saved policies | `tables/activation_crossq.md` |
 

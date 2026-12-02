@@ -140,3 +140,15 @@ CrossQ Fixed and Sudden with a 50k replay buffer, seeds 11-15. Needs the fourth 
 Analysis (needs the main CrossQ Fixed and Sudden runs, seeds 11-15, in the same results/raw):
 
     python scripts/analyze_buffer.py results
+
+## Batch 11: value estimates against true returns (Amendment 6)
+
+CrossQ Fixed, Sudden and Drift, seeds 11-13, with the value-estimate check (`VALUE_EVAL=1`).
+Needs the fifth patch edit, which `environment/setup_kaggle.sh` applies. Two sessions on GPU T4 x2:
+
+    # session 1 (6 runs, about 9 h)
+    PER_GPU=1 scripts/run_batch.sh configs/value/handreach_crossq_fixed_value.cfg:11 configs/value/handreach_crossq_sudden_value.cfg:11 configs/value/handreach_crossq_drift_value.cfg:11 configs/value/handreach_crossq_fixed_value.cfg:12 configs/value/handreach_crossq_sudden_value.cfg:12 configs/value/handreach_crossq_drift_value.cfg:12
+    # session 2 (3 runs, about 6 h)
+    PER_GPU=1 scripts/run_batch.sh configs/value/handreach_crossq_fixed_value.cfg:13 configs/value/handreach_crossq_sudden_value.cfg:13 configs/value/handreach_crossq_drift_value.cfg:13
+
+Each run folder then also holds `value_estimates.npz`. Analysis: `python scripts/analyze_values.py results`.

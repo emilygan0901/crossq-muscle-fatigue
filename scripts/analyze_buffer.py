@@ -27,7 +27,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "results"
 W, FINAL, FIRST = (250_000, 350_000), (400_000, 500_000), 255_000
 INK, MUTED, GRID = "#2b2a28", "#6b6a66", "#e4e3df"
-COLOR = {"fixed": "#2a78d6", "sudden": "#eda100"}
+COLOR = {"fixed": "#2a78d6", "sudden": "#c4489c"}
 plt.rcParams.update({"font.family": "Liberation Sans", "font.size": 8, "axes.edgecolor": MUTED,
                      "xtick.color": MUTED, "ytick.color": MUTED, "axes.labelcolor": INK,
                      "text.color": INK, "pdf.fonttype": 42})

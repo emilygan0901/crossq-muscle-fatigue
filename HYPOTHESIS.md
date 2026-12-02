@@ -295,3 +295,38 @@ conditions declined after about 350k steps. Under the rule above the test is non
 −100.0 [−116.5, −79.7], but it is not interpretable, because with the small buffer Sudden was already
 188 points above Fixed before the drop, which this amendment did not anticipate. A post hoc analysis
 that removes the pre-drop gap is reported separately in `tables/buffer_test.md` and labelled as such.
+
+**Amendment 6 (2 Dec 2026, exploratory, written before any run it describes).**
+
+*Why.* The main experiment measured returns only. Whether CrossQ's critic tracks the body's change is
+the mechanism behind every proposed explanation (stale Batch Renormalization statistics, buffer
+dilution), and it can be measured directly, as in the value-estimate figures of TD3 and REDQ (Lab 8,
+Fig. 7). If the critic keeps estimating full-strength returns after the sudden drop, its estimate
+should lie above the true return for a while.
+
+*Runs (Batch 11).* CrossQ Fixed, Sudden and Drift, seeds 11-13, with the main experiment's settings
+plus a value check (`configs/value/`, `VALUE_EVAL=1`). New runs, not pooled with the main runs.
+The check is added by a fifth edit to `train.py` (only when `VALUE_EVAL` is set) and our module
+`src/value_estimates.py`. It saves and restores the policy's random keys, so it does not change the
+training randomness. Every 10k steps it resets a separate evaluation environment 10 times at the
+current training fatigue level and records, at the first state, the critic's estimate Q(s0, a0)
+(mean over the two critics, Batch Renormalization in evaluation mode) and the true soft discounted
+return of the policy from that state (gamma 0.99, rolled out with sampled actions past the 100-step
+time limit to 500 steps or a terminal state, because the critic bootstraps through the time limit).
+
+*Quantities (fixed now).* Estimation error e = Q(s0, a0) - G_soft, averaged over the 10 episodes of
+a check, per seed.
+- V1, primary. Change in e after the sudden drop, relative to Fixed: for each seed,
+  [mean e over 260k-300k - mean e over 210k-250k] for Sudden minus the same for Fixed.
+- V2. Error during the drift ramp relative to Fixed: mean e over 100k-400k, Drift minus Fixed.
+- V3. Final error, 410k-500k, for each condition (descriptive).
+
+*Prediction.* If the critic lags behind the change in strength, V1 > 0 (overestimation after the
+drop) and V2 > 0. If it tracks the change, both are close to 0.
+
+*Decision rule.* With 3 seeds this is exploratory. V1 and V2 are reported with the mean, the
+per-seed values and the 95% t-interval. A lag is called consistent across seeds only if all three
+seeds have the same sign. No verdict on H1-H7 depends on these runs.
+
+*Compute.* 9 runs of about 2.5-3 h on one T4 each (the check adds an estimated 10-15 min per run: up to 5,000 extra environment steps per check),
+about 25 GPU-hours, in two Kaggle sessions (6 runs, then 3 runs).
