@@ -334,7 +334,7 @@ def band(algo, cond, smooth=1):   # no smoothing: means at each evaluation, as m
         lo, hi = np.percentile(means, [2.5, 97.5], axis=0)
     else:
         lo = hi = None
-    return tt, Y.mean(0), lo, hi, len(ss), Y
+    return tt, Y.mean(0), lo, hi, len(ss)
 
 
 def curves_figure(nrows, ncols, figsize, name):
@@ -345,10 +345,8 @@ def curves_figure(nrows, ncols, figsize, name):
             b = band(a, c)
             if b is None:
                 continue
-            tt, m, lo, hi, n, Y = b
+            tt, m, lo, hi, n = b
             ns.append(f"{cl}: {n}")
-            for y in Y:   # individual runs, faint, under the mean (Patterson et al. [34], key insight 1)
-                ax.plot(tt / 1000, y, color=col, linewidth=0.35, alpha=0.25, zorder=1.5)
             if lo is not None:
                 ax.fill_between(tt / 1000, lo, hi, color=col, alpha=0.2, linewidth=0)
             ax.plot(tt / 1000, m, color=col, linewidth=1.6, label=cl)
@@ -372,8 +370,6 @@ def curves_figure(nrows, ncols, figsize, name):
         np.ravel(axes)[0].set_xlabel("Environment steps (thousands)")
         np.ravel(axes)[1].set_ylabel("")
     h, l = np.ravel(axes)[0].get_legend_handles_labels()
-    h.append(plt.Line2D([], [], color=MUTED, linewidth=0.6, alpha=0.6))
-    l.append("Individual seeds")
     fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 1.09 if ncols > 1 else 1.1),
                ncol=5 if ncols > 1 else 2, frameon=False, fontsize=7, handlelength=1.6, columnspacing=1.2)
     fig.subplots_adjust(wspace=0.08, hspace=0.42)
