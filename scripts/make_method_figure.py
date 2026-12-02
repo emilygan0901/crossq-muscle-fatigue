@@ -34,9 +34,9 @@ TEX = r"""\documentclass[border=2pt]{standalone}
 \node[font=\bfseries\normalsize] at (-0.25,1.55) {a};
 \node[box, fill=agentF, minimum width=2.55cm, minimum height=1.35cm] (agent) at (1.25,0.55)
   {{\bfseries Agent (CrossQ)}\\[1pt] actor $\pi_\phi(a\mid s)$\\ critic $Q_\theta(s,a)$};
-\node[box, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.15)
+\node[box, fill=oursF, minimum width=2.95cm] (fat) at (6.45,1.3)
   {{\bfseries Fatigue schedule} {\footnotesize\bfseries\color{oursT}(ours)}\\ $\ell(t)$, \ $t$ = training step};
-\node[box, fill=dynF, minimum width=2.95cm] (dyn) at (6.45,-0.25)
+\node[box, fill=dynF, minimum width=2.95cm] (dyn) at (6.45,-0.4)
   {{\bfseries Hand Reach}, 39 muscles\\ activation $\le 1-\mathrm{MF}$};
 \coordinate (envtop) at ($(fat.north)+(0,0.36)$);
 \draw[arr] (fat) -- node[right, font=\scriptsize\bfseries, xshift=1pt, align=left] {MF $=\ell(t)$\\at reset} (dyn);
